@@ -10,6 +10,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -108,6 +109,26 @@ fun HermesApp(coordinator: SyncCoordinator, contentLayout: ContentLayout) {
     val wifi by coordinator.wifi.collectAsState()
     val wifiDetail by coordinator.wifiDetail.collectAsState()
 
+    // Home's vault read-out (0.0.6 housekeeping): seeded with zeros so the
+    // first frame already paints the complete counts list — no placeholder
+    // flashes before the first analysis, and an empty vault keeps showing
+    // the zeros list. Hoisted to the shell so returning to Home shows the
+    // last known values at once; every status change — including each
+    // per-file phase signal (§5) — re-reads, so recently added fills live
+    // while a synchronization runs.
+    val homeData by produceState(HomeData.ZERO, contentLayout, status) {
+        value = withContext(Dispatchers.IO) {
+            val counts = LibraryContent.counts(contentLayout)
+            HomeData(
+                counts.books,
+                counts.albums,
+                counts.documents,
+                counts.other,
+                LibraryContent.recent(contentLayout),
+            )
+        }
+    }
+
     var showWifiPopup by remember { mutableStateOf(false) }
     var showSyncPopup by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -160,9 +181,7 @@ fun HermesApp(coordinator: SyncCoordinator, contentLayout: ContentLayout) {
         }
         when (current) {
             Section.Home -> HomeScreen(
-                coordinator = coordinator,
-                contentLayout = contentLayout,
-                status = status,
+                home = homeData,
                 wifi = wifi,
                 onWifiTap = { showWifiPopup = true },
                 onOpenCategory = { selected ->
@@ -233,10 +252,14 @@ fun HermesApp(coordinator: SyncCoordinator, contentLayout: ContentLayout) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val tick = rememberTickSeconds()
-                    val remaining = remember(tick) { coordinator.cooldownRemainingMillis() }
+                    // `status` is a key on purpose (0.0.6): the moment an
+                    // attempt ends, the remaining time is read fresh — not
+                    // up to a second later on the next tick — so the line
+                    // never falls back to "Manual synchronization
+                    // available." after a completed synchronization.
+                    val remaining = remember(tick, status) { coordinator.cooldownRemainingMillis() }
                     SyncStateLines(
                         status = status,
-                        headingStyle = MaterialTheme.typography.bodyMedium,
                         coolingDown = remaining > 0,
                     )
                     val failure = status.lastOutcome as? SyncOutcome.Failure
@@ -246,11 +269,15 @@ fun HermesApp(coordinator: SyncCoordinator, contentLayout: ContentLayout) {
                                 R.string.sync_detail_error,
                                 failure.message,
                             ),
+                            style = MaterialTheme.typography.bodyLarge,
                         )
                     }
-                    if (remaining > 0) {
-                        Text(stringResource(R.string.sync_cooldown, formatCooldown(remaining)))
-                    }
+                    // The same constant line as the Sync page (0.0.6
+                    // housekeeping), from the same single source.
+                    Text(
+                        text = syncCooldownLine(status, remaining),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                 }
             },
             confirmButton = {
@@ -358,6 +385,19 @@ private fun formatCooldown(millis: Long): String {
     return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 }
 
+/**
+ * The Sync page's and popup's constant last line (§8, 0.0.6 housekeeping):
+ * "running" while an attempt is in flight, the cooldown timer while it runs,
+ * the manual-availability note whenever neither is the case. One source for
+ * the page and the detail popup, so the two can never drift apart.
+ */
+@Composable
+private fun syncCooldownLine(status: SyncStatus, remainingMillis: Long): String = when {
+    status.running -> stringResource(R.string.sync_manual_running)
+    remainingMillis > 0 -> stringResource(R.string.sync_cooldown, formatCooldown(remainingMillis))
+    else -> stringResource(R.string.sync_manual_available)
+}
+
 @Composable
 private fun wifiDetailText(wifi: WifiIndicator, detail: GreetingResult?): String = when (wifi) {
     WifiIndicator.NEUTRAL -> stringResource(R.string.wifi_desc_neutral)
@@ -376,75 +416,71 @@ private fun wifiDetailText(wifi: WifiIndicator, detail: GreetingResult?): String
 }
 
 /**
- * The synchronization state as displayed text (§8). While running it is a
- * single line; after a successful attempt it reads as a vertical list —
- * "Synchronized" on its own line, then the new/updated/removed counts, one
- * ICU plural per line, like the Home page's lists (§8 Sync). With
- * [centered] every line fills the width and centers, so even a wrapped line
- * stays centered on the Sync page.
+ * The synchronization state as displayed text (§8). A fixed skeleton paints
+ * the same lines in every state (0.0.6 housekeeping): the state heading,
+ * then the new/updated/retired counts — always visible, showing the last
+ * successful outcome's values (zeros before the first outcome); they stay
+ * on while an attempt runs, fails, or cools down, so no text pops in or out
+ * between states. With [centered] every line fills the width and centers,
+ * so even a wrapped line stays centered on the Sync page.
  */
 @Composable
 private fun SyncStateLines(
     status: SyncStatus,
-    headingStyle: TextStyle,
     modifier: Modifier = Modifier,
     centered: Boolean = false,
     coolingDown: Boolean = false,
 ) {
-    val lineModifier = if (centered) modifier.fillMaxWidth() else modifier
     val alignment = if (centered) TextAlign.Center else null
-    if (status.running) {
+    Column(
+        modifier = if (centered) modifier.fillMaxWidth() else modifier,
+        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
         Text(
-            text = when (status.phase) {
-                SyncPhase.MANIFEST_REQUESTED -> stringResource(R.string.sync_state_contacting)
-                SyncPhase.TRANSFERRING -> stringResource(R.string.sync_state_receiving)
-                SyncPhase.COMMITTING -> stringResource(R.string.sync_state_committing)
-                null -> stringResource(R.string.sync_state_contacting)
+            text = if (status.running) {
+                when (status.phase) {
+                    SyncPhase.TRANSFERRING -> stringResource(R.string.sync_state_receiving)
+                    SyncPhase.COMMITTING -> stringResource(R.string.sync_state_committing)
+                    // MANIFEST_REQUESTED and null both read as the wait for
+                    // the server's answer (§8).
+                    else -> stringResource(R.string.sync_state_contacting)
+                }
+            } else {
+                when (val outcome = status.lastOutcome) {
+                    is SyncOutcome.Success -> stringResource(R.string.sync_state_success)
+                    is SyncOutcome.Failure -> stringResource(R.string.sync_state_failure)
+                    // Skipped attempts and the fresh start read as idle; §8
+                    // Sync: the idle page must not claim readiness while the
+                    // persisted cooldown still gates the button — it says so
+                    // instead.
+                    else -> stringResource(
+                        if (coolingDown) R.string.sync_state_cooldown else R.string.sync_state_idle,
+                    )
+                }
             },
-            style = headingStyle,
+            style = MaterialTheme.typography.titleMedium,
             textAlign = alignment,
-            modifier = lineModifier,
         )
-        return
-    }
-    when (val outcome = status.lastOutcome) {
-        is SyncOutcome.Success -> Column(
-            modifier = lineModifier,
-            horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(stringResource(R.string.sync_state_success), style = headingStyle, textAlign = alignment)
-            Text(
-                quantityString(R.plurals.sync_count_new, outcome.added),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = alignment,
-            )
-            Text(
-                quantityString(R.plurals.sync_count_updated, outcome.updated),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = alignment,
-            )
-            Text(
-                quantityString(R.plurals.sync_count_removed, outcome.removed),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = alignment,
-            )
-        }
-        is SyncOutcome.Failure -> Text(
-            stringResource(R.string.sync_state_failure),
-            style = headingStyle,
+        // The counts never leave the screen: the last successful outcome's
+        // values, zeros before the first outcome (0.0.6 housekeeping). They
+        // read in the body face (EB Garamond, 16 sp) like the rest of the
+        // page's main text.
+        val success = status.lastOutcome as? SyncOutcome.Success
+        Text(
+            quantityString(R.plurals.sync_count_new, success?.added ?: 0),
+            style = MaterialTheme.typography.bodyLarge,
             textAlign = alignment,
-            modifier = lineModifier,
         )
-        else -> Text(
-            // §8 Sync: the idle page must not claim readiness while the
-            // persisted cooldown still gates the button — it says so instead.
-            stringResource(
-                if (coolingDown) R.string.sync_state_cooldown else R.string.sync_state_idle,
-            ),
-            style = headingStyle,
+        Text(
+            quantityString(R.plurals.sync_count_updated, success?.updated ?: 0),
+            style = MaterialTheme.typography.bodyLarge,
             textAlign = alignment,
-            modifier = lineModifier,
+        )
+        Text(
+            quantityString(R.plurals.sync_count_removed, success?.removed ?: 0),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = alignment,
         )
     }
 }
@@ -461,33 +497,21 @@ private fun syncStateDescription(status: SyncStatus): String = when {
 // Home (§8)
 // ---------------------------------------------------------------------------
 
+/**
+ * Home (§8). The counts arrive ready-made in [home] — read off the main
+ * thread by the app shell and seeded with zeros, so the list is complete
+ * from the very first frame and no placeholder text ever flashes.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HomeScreen(
-    coordinator: SyncCoordinator,
-    contentLayout: ContentLayout,
-    status: SyncStatus,
+    home: HomeData,
     wifi: WifiIndicator,
     onWifiTap: () -> Unit,
     onOpenCategory: (Category) -> Unit,
     onOpenRecent: (Category, LibraryItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Content changes only through synchronization; every status change —
-    // including each per-file phase signal (§5) — re-reads, so recently added
-    // fills live while a synchronization runs.
-    val home by produceState<HomeData?>(null, contentLayout, status) {
-        value = withContext(Dispatchers.IO) {
-            val counts = LibraryContent.counts(contentLayout)
-            HomeData(
-                counts.books,
-                counts.albums,
-                counts.documents,
-                counts.other,
-                LibraryContent.recent(contentLayout),
-            )
-        }
-    }
 
     Column(
         modifier = modifier
@@ -511,34 +535,31 @@ private fun HomeScreen(
         WifiSymbol(state = wifi, onClick = onWifiTap)
         Spacer(Modifier.height(16.dp))
         // §8 Home: the counts as a vertical list, one line per category.
-        home?.let { data ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = quantityString(R.plurals.home_count_books, data.books),
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = quantityString(R.plurals.home_count_albums, data.albums),
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = quantityString(R.plurals.home_count_documents, data.documents),
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = quantityString(R.plurals.home_count_other, data.other),
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        } ?: Text(
-            text = stringResource(R.string.home_nothing_yet),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
+        // The list is painted in every state — zeros until the first vault
+        // read lands, then the found values (0.0.6 housekeeping), so the
+        // lines never swap for a placeholder.
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = quantityString(R.plurals.home_count_books, home.books),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = quantityString(R.plurals.home_count_albums, home.albums),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = quantityString(R.plurals.home_count_documents, home.documents),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = quantityString(R.plurals.home_count_other, home.other),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+        }
         Spacer(Modifier.height(16.dp))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -552,11 +573,11 @@ private fun HomeScreen(
             }
         }
         Spacer(Modifier.height(16.dp))
-        val recent = home?.recent.orEmpty()
+        val recent = home.recent
         if (recent.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.home_recently_added),
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -567,7 +588,7 @@ private fun HomeScreen(
                     // Library browsed one level into it.
                     Text(
                         text = item.name,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -586,7 +607,16 @@ private data class HomeData(
     val documents: Int,
     val other: Int,
     val recent: List<Pair<Category, LibraryItem>>,
-)
+) {
+    companion object {
+        /**
+         * The seeded start state (0.0.6 housekeeping): zeros everywhere, so
+         * the Home counts list is complete from the first frame — the vault
+         * read then overwrites it with the found values.
+         */
+        val ZERO = HomeData(0, 0, 0, 0, emptyList())
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Library (§8)
@@ -626,8 +656,11 @@ private fun LibraryScreen(
         Spacer(Modifier.height(8.dp))
         // Keyed on the whole status: every phase signal re-reads the content
         // directories, so the Library fills while a synchronization runs.
-        val items by produceState(
-            initialValue = emptyList<LibraryItem>(),
+        // Seeded with null (0.0.6 housekeeping): while the listing is being
+        // read, nothing is printed — no placeholder text flashes before the
+        // real list or the empty message appears.
+        val listing by produceState<List<LibraryItem>?>(
+            initialValue = null,
             contentLayout,
             selected,
             browse,
@@ -666,30 +699,42 @@ private fun LibraryScreen(
                 )
             }
         }
-        if (items.isEmpty()) {
-            // Same vertical offset as a list row, so an empty category lines
-            // up with the first row of a populated one.
-            Text(
-                text = stringResource(R.string.library_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(vertical = 12.dp),
-            )
-        } else {
-            LazyColumn {
-                items(items) { item ->
+        when (val items = listing) {
+            // 0.0.6 housekeeping: no placeholder while the directory is being
+            // read — the area stays blank for the fraction of a second the
+            // listing takes, then the list or the empty message appears.
+            null -> Unit
+            else -> if (items.isEmpty()) {
+                // §8, 0.0.6 housekeeping: the empty message is centered
+                // horizontally and vertically, so it cannot be mistaken for
+                // a list row, and it reads at the common main-text size (§8).
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
-                        text = item.name,
+                        text = stringResource(R.string.library_empty),
                         style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                when (item) {
-                                    is LibraryItem.FolderItem -> onBrowse(item)
-                                    is LibraryItem.FileItem -> onOpenFile(item.file)
-                                }
-                            }
-                            .padding(vertical = 12.dp),
+                        textAlign = TextAlign.Center,
                     )
+                }
+            } else {
+                LazyColumn {
+                    items(items) { item ->
+                        Text(
+                            text = item.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    when (item) {
+                                        is LibraryItem.FolderItem -> onBrowse(item)
+                                        is LibraryItem.FileItem -> onOpenFile(item.file)
+                                    }
+                                }
+                                .padding(vertical = 12.dp),
+                        )
+                    }
                 }
             }
         }
@@ -700,6 +745,14 @@ private fun LibraryScreen(
 // Sync (§8)
 // ---------------------------------------------------------------------------
 
+/**
+ * The Sync page (§8). The text block below the glyph is a fixed skeleton
+ * (0.0.6 housekeeping): the same lines in every state — the state heading,
+ * the three counts, the last attempt, and the cooldown/manual-availability
+ * line — so no text pops in or out between states. Only the failure detail
+ * card is conditional; it sits below the button, outside the fixed block,
+ * which therefore keeps its shape in every state.
+ */
 @Composable
 private fun SyncScreen(
     coordinator: SyncCoordinator,
@@ -720,13 +773,12 @@ private fun SyncScreen(
         Spacer(Modifier.height(12.dp))
         // The cooldown is read first so the state line can react to it (§8):
         // a fresh app open within five minutes of the last attempt must not
-        // claim readiness while the button is still gated.
-        val remaining = remember(tick) { coordinator.cooldownRemainingMillis() }
-        // The success summary reads as a vertical list (§8 Sync); the page's
-        // centering keeps every line centered, including wrapped ones.
+        // claim readiness while the button is still gated. `status` is a key
+        // on purpose (0.0.6): the moment an attempt ends, the remaining time
+        // is read fresh — not up to a second later on the next tick.
+        val remaining = remember(tick, status) { coordinator.cooldownRemainingMillis() }
         SyncStateLines(
             status = status,
-            headingStyle = MaterialTheme.typography.titleMedium,
             modifier = Modifier.fillMaxWidth(),
             centered = true,
             coolingDown = remaining > 0,
@@ -741,9 +793,27 @@ private fun SyncScreen(
                         .format(Date(it)),
                 )
             } ?: stringResource(R.string.sync_never_attempted),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(12.dp))
+        // The cooldown line never leaves (0.0.6 housekeeping): "running"
+        // while an attempt is in flight, the timer while it runs, the
+        // manual-availability note otherwise.
+        Text(
+            text = syncCooldownLine(status, remaining),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(
+            enabled = !status.running && remaining <= 0,
+            onClick = { coordinator.requestSync() },
+        ) {
+            Text(stringResource(R.string.sync_manual))
+        }
+        // The failure detail appears and disappears with a failure; below the
+        // button it never interrupts the fixed text block above (0.0.6).
         (status.lastOutcome as? SyncOutcome.Failure)?.let { failure ->
             Spacer(Modifier.height(12.dp))
             Card(
@@ -753,25 +823,10 @@ private fun SyncScreen(
             ) {
                 Text(
                     text = failure.message,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(12.dp),
                 )
             }
-        }
-        Spacer(Modifier.height(12.dp))
-        if (remaining > 0) {
-            Text(
-                text = stringResource(R.string.sync_cooldown, formatCooldown(remaining)),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        Button(
-            enabled = !status.running && remaining <= 0,
-            onClick = { coordinator.requestSync() },
-        ) {
-            Text(stringResource(R.string.sync_manual))
         }
     }
 }
@@ -800,12 +855,12 @@ private fun AboutScreen(modifier: Modifier = Modifier) {
         Text(text = stringResource(R.string.about_name), style = MaterialTheme.typography.titleLarge)
         Text(
             text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
         )
         Spacer(Modifier.height(12.dp))
         Text(
             text = stringResource(R.string.about_description),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
         )
     }
@@ -851,21 +906,23 @@ private fun WifiSymbol(state: WifiIndicator, onClick: () -> Unit) {
 
 /**
  * The synchronization indicator: the two-arrow circular sync symbol (§8),
- * the only color-coded sync indicator in the app — blue while the manifest
- * request waits, green animated while content flows, green static on success,
- * red on failure, neutral before the first attempt. Tapping it opens the
- * sync detail popup.
+ * the only color-coded sync indicator in the app — blue static while no
+ * content flows (the manifest request wait and the committing/cleanup
+ * phases: bookkeeping, not transfer), green animated only while content
+ * actually flows, green static on success, red on failure, neutral before
+ * the first attempt (0.0.6: committing is no longer green/spinning). Tapping
+ * it opens the sync detail popup.
  */
 @Composable
 private fun SyncGlyph(status: SyncStatus, onClick: () -> Unit) {
     val color = when {
-        status.running && status.phase == SyncPhase.MANIFEST_REQUESTED -> IndicatorBlue
-        status.running -> IndicatorGreen
+        status.running && status.phase == SyncPhase.TRANSFERRING -> IndicatorGreen
+        status.running -> IndicatorBlue
         status.lastOutcome is SyncOutcome.Success -> IndicatorGreen
         status.lastOutcome is SyncOutcome.Failure -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.outline
     }
-    val animated = status.running && status.phase != SyncPhase.MANIFEST_REQUESTED
+    val animated = status.running && status.phase == SyncPhase.TRANSFERRING
     Icon(
         painter = painterResource(R.drawable.ic_tab_sync),
         contentDescription = syncStateDescription(status),

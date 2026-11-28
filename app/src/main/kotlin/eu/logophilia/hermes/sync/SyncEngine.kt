@@ -6,8 +6,16 @@ import eu.logophilia.hermes.api.SyncClient
 import java.io.File
 import java.security.MessageDigest
 
-/** The five-minute cooldown between attempts, regardless of outcome (§4). */
-const val COOLDOWN_MILLIS = 5L * 60 * 1000
+/**
+ * The cooldown between attempts, regardless of outcome (§4). Single knob,
+ * compile-time only (§2: no persisted settings).
+ *
+ * TEMPORARY for the 0.0.6 testing round: 5 s, so attempts can be re-triggered
+ * immediately while observing the app. Bump back to **5 minutes**
+ * (`5L * 60 * 1000`) before the release — the politeness cooldown is a
+ * shipping behavior (§4).
+ */
+const val COOLDOWN_MILLIS = 5L * 1000
 
 /** §5 Phase C 1: the per-commit gate re-check refused — the attempt stops. */
 internal const val NETWORK_GATE_LOST_MESSAGE =
@@ -147,13 +155,16 @@ class SyncEngine(
             if (last != null && now - last < COOLDOWN_MILLIS) {
                 return SyncOutcome.Skipped.CoolingDown(COOLDOWN_MILLIS - (now - last))
             }
-            // The timestamp is written when an actual attempt begins, whatever
-            // its outcome will be (§4 Five-minute cooldown).
-            store.writeLastSyncAttempt(now)
             running = true
         }
         return try {
-            synchronize()
+            // The cooldown timestamp is written when the attempt FINISHES —
+            // success or failure alike (0.0.6: on a slow connection the old
+            // begin-of-attempt timestamp let the cooldown elapse while the
+            // synchronization was still running, so a new attempt could fire
+            // the moment it completed). A killed process skips the write: the
+            // next start is then gated only by the single-flight guard.
+            synchronize().also { store.writeLastSyncAttempt(clock()) }
         } finally {
             running = false
         }

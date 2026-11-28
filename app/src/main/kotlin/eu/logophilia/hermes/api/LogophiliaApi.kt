@@ -117,9 +117,16 @@ class LogophiliaApi(
     private val currentKey =
         AtomicReference(keyStore?.load()?.takeIf { it.isNotBlank() } ?: apiKey)
 
+    // The network timeout for every API request, in seconds (§3) — connect
+    // AND read, one knob, compile-time only (§2: no persisted settings).
+    //
+    // TEMPORARY for the 0.0.6 housekeeping round: 5 s so a dead network
+    // fails an attempt quickly during development. Bump back up before the
+    // release: the release values were 15 s connect / 30 s read — a 5 s
+    // read timeout can abort big downloads on a slow Wi-Fi.
     private val http = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
+        .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         // Sends the API key currently in force with every request (§3).
         .addInterceptor { chain ->
             chain.proceed(
@@ -297,6 +304,20 @@ class LogophiliaApi(
 
     companion object {
         const val DEFAULT_BASE_URL = "https://api.logophilia.eu"
+
+        /**
+         * The network timeout for every API request, in seconds (§3):
+         * connect AND read, one knob, compile-time only (§2: no persisted
+         * settings). This is the single place to tune it.
+         *
+         * TEMPORARY for the 0.0.6 housekeeping round: 5 s, so a dead network
+         * fails an attempt quickly during development. Bump back up before
+         * the release — the release values were 15 s connect / 30 s read,
+         * and a 5 s read timeout can abort big downloads on slow Wi-Fi
+         * (OkHttp applies it per read, not per transfer, but the margin
+         * gets thin).
+         */
+        const val TIMEOUT_SECONDS = 5L
 
         /**
          * The value of the X-Client header (§3 Client marker): the exact

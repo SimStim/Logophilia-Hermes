@@ -1,7 +1,12 @@
 # Logophilia Hermes — Specification
 
-**Version 1.8 — 2026-11-27.** Supersedes `design outline.md`, which is kept for
-reference only and will be abandoned. v1.8 folds in the decision made after
+**Version 1.9 — 2026-11-28.** Supersedes `design outline.md`, which is kept for
+reference only and will be abandoned. v1.9 folds in the 0.0.6 housekeeping
+round: the cooldown timestamp is written when an attempt finishes, not when
+it begins (§4), and the UI typography is unified — main text in the body
+role, headings in the title-medium role, the label tier in Comfortaa, with
+the About name as the single title-large exception (§8).
+v1.8 folds in the decision made after
 v1.7: within one attempt, the required files download smallest first (§5
 Phase C), so the Library populates visibly while the big archives stream.
 v1.7 records how the §10 update
@@ -249,7 +254,10 @@ skip synchronization.
 
 The `lastSyncAttempt` timestamp is persisted (SharedPreferences) and
 survives application restarts. It is written when an actual synchronization
-attempt begins.
+attempt finishes — success or failure alike — so the cooldown counts from
+the end of the attempt: on a slow connection, a new attempt cannot fire the
+moment a long one completes. A process killed mid-attempt skips the write;
+the next start is then gated only by the single-flight guard.
 
 A new attempt is permitted only if at least five minutes have elapsed since
 the previous attempt — regardless of the previous attempt's outcome
@@ -496,8 +504,11 @@ theme; the matching logo variant is used automatically. No logo is fetched
 from the website at runtime.
 
 Typography: the app bundles **EB Garamond** (body) and **Comfortaa**
-(headings) as latin-subset variable fonts, with their OFL license files
-shipped in the APK. No user-side font installation is involved.
+(headings and the label tier — buttons, chips, navigation labels) as
+latin-subset variable fonts, with their OFL license files shipped in the
+APK. No user-side font installation is involved. Main text renders
+uniformly in the body role (`bodyLarge`), headings in the title-medium
+role — the About name is the single title-large exception (0.0.6).
 
 ### Status indicators
 

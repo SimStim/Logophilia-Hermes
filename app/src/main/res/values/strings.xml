@@ -40,7 +40,6 @@
         <item quantity="other">%d other items</item>
     </plurals>
     <string name="home_recently_added">Recently added</string>
-    <string name="home_nothing_yet">Nothing synchronized yet.</string>
 
     <!-- Library (§8) -->
     <string name="library_empty">Nothing here yet.</string>
@@ -80,6 +79,10 @@
     <string name="sync_last_attempt">Last attempt: %1$s</string>
     <string name="sync_never_attempted">Never synced</string>
     <string name="sync_cooldown">Next attempt available in %1$s</string>
+    <!-- The cooldown line's constant texts (0.0.6): while an attempt runs,
+         while a timer runs, and whenever neither is the case. -->
+    <string name="sync_manual_running">Manual synchronization running</string>
+    <string name="sync_manual_available">Manual synchronization available.</string>
     <string name="sync_manual">Sync</string>
     <string name="sync_desc_idle">Synchronization: idle</string>
     <string name="sync_desc_running">Synchronization: running</string>

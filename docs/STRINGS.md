@@ -62,13 +62,12 @@ different signing identity.
 | `home_count_documents` (plurals) | 1 document / %d documents | Home counts list |
 | `home_count_other` (plurals) | 1 other item / %d other items | Home counts list |
 | `home_recently_added` | Recently added | Home "Recently added" heading |
-| `home_nothing_yet` | Nothing synchronized yet. | Home counts line before the first successful sync |
 
 ### Library (§8)
 
 | Name | Value | Where it appears |
 |---|---|---|
-| `library_empty` | Nothing here yet — synchronize to fill this category. | Library list when a category is empty |
+| `library_empty` | Nothing here yet. | Library list when a category (or browsed directory) is empty — centered horizontally and vertically so it cannot be mistaken for a list row (0.0.6) |
 | `library_back` | Back | The back arrow's `contentDescription` when browsing inside an archive (the arrow icon replaces the word on screen) |
 
 ### Opening files with external applications (§7)
@@ -94,15 +93,17 @@ different signing identity.
 | `sync_state_contacting` | Contacting server… | While the manifest request waits (blue) |
 | `sync_state_receiving` | Receiving content… | While files are downloading (green animated) |
 | `sync_state_committing` | Committing… | While verified files commit / cleanup runs |
-| `sync_state_success` | Synchronized | After success; its own line, with the three plurals below listed one per line (like the Home page's lists) |
-| `sync_count_new` (plurals) | 1 new / %d new | "new" count line under "Synchronized" |
-| `sync_count_updated` (plurals) | 1 updated / %d updated | "updated" count line under "Synchronized" |
-| `sync_count_removed` (plurals) | 1 removed / %d removed | "removed" count line under "Synchronized" |
-| `sync_state_failure` | Synchronization failed | After a failed attempt (details in the error card) |
+| `sync_state_success` | Done | State heading after a successful attempt; the three plurals below stay listed one per line in every state (0.0.6) |
+| `sync_count_new` (plurals) | 1 new / %d new | Count line on the Sync page and in the popup, visible in every state: the last successful outcome's value, 0 before the first outcome (0.0.6) |
+| `sync_count_updated` (plurals) | 1 updated / %d updated | Count line, visible in every state (see `sync_count_new`, 0.0.6) |
+| `sync_count_removed` (plurals) | 1 retired / %d retired | Count line, visible in every state (see `sync_count_new`, 0.0.6) |
+| `sync_state_failure` | Sync failed | After a failed attempt (details in the error card below the Sync button) |
 | `sync_last_attempt` | Last attempt: %1$s | Sync page, timestamp of the last attempt |
-| `sync_never_attempted` | Not synchronized yet | Sync page before any attempt |
-| `sync_cooldown` | Next attempt possible in %1$s | Sync page and popup during the cooldown (`%1$s` = m:ss) |
-| `sync_manual` | Sync now | Manual Sync button |
+| `sync_never_attempted` | Never synced | Sync page before any attempt |
+| `sync_cooldown` | Next attempt available in %1$s | Sync page and popup while the cooldown runs (`%1$s` = m:ss); the line never disappears (0.0.6) |
+| `sync_manual_running` | Manual synchronization running | The cooldown line's text while an attempt is in flight (0.0.6) |
+| `sync_manual_available` | Manual synchronization available. | The cooldown line's text whenever no timer runs and no attempt is in flight (0.0.6) |
+| `sync_manual` | Sync | Manual Sync button |
 | `sync_desc_idle` / `sync_desc_running` / `sync_desc_done` / `sync_desc_failed` | Synchronization: … | Sync symbol `contentDescription` (accessibility) |
 
 ### Popups

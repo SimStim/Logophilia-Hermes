@@ -44,6 +44,13 @@ exercised; two criteria are only observable at the first real key rotation
 
 ## Hermes (this repo)
 
+- [ ] **Before the 0.0.6 release: restore the two development knobs and run
+  the full suite.** Both constants are marked TEMPORARY in their comments:
+  `SyncEngine.kt` `COOLDOWN_MILLIS` is 5 s for testing (release value
+  `5L * 60 * 1000` — the five-minute politeness cooldown, §4) and
+  `LogophiliaApi.kt` `TIMEOUT_SECONDS` is 5 s (release values 15 s connect /
+  30 s read — a 5 s read timeout can abort big downloads on slow Wi-Fi).
+  Then run the full unit suite once before building the release APK.
 - [x] **Replace Referer spoof with client marker before public launch.** Done
   2026-11-27, after the matching API change (CorsMiddleware exempts
   `X-Client: eu.logophilia.hermes`, matched by exact value). A single

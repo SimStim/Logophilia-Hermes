@@ -49,9 +49,11 @@ private val Comfortaa = FontFamily(
 )
 
 /**
- * §8 Typography: Comfortaa on the heading roles (display, headline, title),
- * EB Garamond on the body roles (body, label); all other style properties
- * stay at the Material 3 defaults.
+ * §8 Typography: Comfortaa on the display/headline/title roles and on the
+ * label tier (buttons, chips, navigation labels — 0.0.6), EB Garamond on
+ * the body roles; all other style properties stay at the Material 3
+ * defaults. (EB Garamond's default figures are lining; a "lnum" experiment
+ * was reverted as a rendering no-op in 0.0.6.)
  */
 private fun hermesTypography(): Typography {
     val defaults = Typography()
@@ -68,9 +70,9 @@ private fun hermesTypography(): Typography {
         bodyLarge = defaults.bodyLarge.copy(fontFamily = EBGaramond),
         bodyMedium = defaults.bodyMedium.copy(fontFamily = EBGaramond),
         bodySmall = defaults.bodySmall.copy(fontFamily = EBGaramond),
-        labelLarge = defaults.labelLarge.copy(fontFamily = EBGaramond),
-        labelMedium = defaults.labelMedium.copy(fontFamily = EBGaramond),
-        labelSmall = defaults.labelSmall.copy(fontFamily = EBGaramond),
+        labelLarge = defaults.labelLarge.copy(fontFamily = Comfortaa),
+        labelMedium = defaults.labelMedium.copy(fontFamily = Comfortaa),
+        labelSmall = defaults.labelSmall.copy(fontFamily = Comfortaa),
     )
 }
 
