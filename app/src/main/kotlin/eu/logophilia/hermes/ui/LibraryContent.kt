@@ -37,6 +37,15 @@ sealed interface LibraryItem {
     data class MarkedItem(
         override val name: String,
         val sidecar: File,
+        /**
+         * The sidecar already says `sync=on` while the content is still
+         * absent: the user asked for a retrieval (§14) and the next sync
+         * will redownload the item. The Vault paints this tombstone in
+         * cobalt and offers "Cancel retrieval"; a plain off-marked one
+         * stays greyed and offers "Retrieve". Recorded when the listing is
+         * read off the main thread, never re-read during composition.
+         */
+        val awaitingRetrieval: Boolean = false,
     ) : LibraryItem {
         override val lastModified: Long get() = sidecar.lastModified()
     }
@@ -74,31 +83,40 @@ object LibraryContent {
         val root = layout.dirFor(category)
         return root.listFiles().orEmpty()
             .mapNotNull { child ->
+                // §14: off-marked and awaiting-retrieval tombstones are items
+                // in their own right, always shown with the .hermes suffix
+                // stripped. The flag is read here, off the main thread, and
+                // recorded on the item for the Vault to paint (grey or
+                // cobalt) and to pick its menu action.
+                val marked = markedItemOrNull(child)
                 when {
-                    // §14: a sidecar with sync=off is the item now — shown
-                    // greyed even while its content is still on disk. A
-                    // sidecar with sync=on but no content is an item
-                    // awaiting the next sync's redownload: still greyed,
-                    // and always shown with the .hermes suffix stripped.
-                    child.isFile &&
-                        child.name.endsWith(ContentLayout.SIDECAR_SUFFIX) &&
-                        (
-                            Sidecar.read(child)?.sync == false ||
-                                !File(
-                                    child.parentFile,
-                                    child.name.removeSuffix(ContentLayout.SIDECAR_SUFFIX),
-                                ).exists()
-                            ) ->
-                        LibraryItem.MarkedItem(
-                            name = child.name.removeSuffix(ContentLayout.SIDECAR_SUFFIX),
-                            sidecar = child,
-                        )
+                    marked != null -> marked
                     isInternalMetadata(child) -> null
                     child.isDirectory -> LibraryItem.FolderItem(name = child.name, directory = child)
                     else -> LibraryItem.FileItem(name = child.name, file = child)
                 }
             }
             .sortedBy { it.name.lowercase() }
+    }
+
+    /**
+     * A canonical sidecar with `sync=off`, or with no content beside it, is a
+     * tombstone row (§14). The latter includes a retrieval the user has just
+     * requested: the flag is on, so [LibraryItem.MarkedItem.awaitingRetrieval]
+     * is true and the Vault can give visible feedback until the content
+     * returns. A sidecar with its content present and the flag on stays
+     * hidden as ordinary metadata.
+     */
+    private fun markedItemOrNull(file: File): LibraryItem.MarkedItem? {
+        if (!file.isFile || !file.name.endsWith(ContentLayout.SIDECAR_SUFFIX)) return null
+        val base = File(file.parentFile, file.name.removeSuffix(ContentLayout.SIDECAR_SUFFIX))
+        val sync = Sidecar.read(file)?.sync
+        if (sync != false && base.exists()) return null
+        return LibraryItem.MarkedItem(
+            name = file.name.removeSuffix(ContentLayout.SIDECAR_SUFFIX),
+            sidecar = file,
+            awaitingRetrieval = sync == true,
+        )
     }
 
     /**
@@ -161,8 +179,12 @@ object LibraryContent {
      * Recently added, derived from modification times, newest first (§8 Home).
      * Top-level items only: a new OST album appears once, never as its inner
      * files, and archive items use the extracted directory's own timestamp.
+     * The default count is the `HOME_RECENT_LIMIT` knob in [UiConfig].
      */
-    fun recent(layout: ContentLayout, limit: Int = 5): List<Pair<Category, LibraryItem>> =
+    fun recent(
+        layout: ContentLayout,
+        limit: Int = UiConfig.HOME_RECENT_LIMIT,
+    ): List<Pair<Category, LibraryItem>> =
         Category.entries.flatMap { category ->
             topLevel(layout, category).map { category to it }
         }

@@ -8,11 +8,13 @@ import eu.logophilia.hermes.sync.sha256Of
 import java.io.File
 
 /**
- * The two storage-control actions of §14. Kept out of the composables so
- * the ordering is explicit and testable: the flag is written FIRST, then
- * the content is deleted. A failed deletion therefore leaves an inert
+ * The storage-control actions of §14. Kept out of the composables so the
+ * ordering is explicit and testable: marking off writes the flag FIRST,
+ * then deletes the content. A failed deletion therefore leaves an inert
  * off-marked item (the engine skips it) rather than an unmarked file that
- * would be re-downloaded by accident.
+ * would be re-downloaded by accident. Requesting or cancelling a retrieval
+ * only flips the flag — neither starts any transfer; the engine does that
+ * at the next synchronization.
  */
 object VaultControl {
 
@@ -46,9 +48,21 @@ object VaultControl {
         }
     }
 
-    /** Flips the flag back on; the next sync redownloads the missing content. */
-    fun syncOn(item: LibraryItem.MarkedItem) {
+    /**
+     * Flips the flag on; the Vault row turns cobalt and the next sync
+     * redownloads the missing content. No immediate transfer (§14).
+     */
+    fun requestRetrieval(item: LibraryItem.MarkedItem) = setSync(item, sync = true)
+
+    /**
+     * Flips the flag back off while the content is still absent: the greyed
+     * tombstone returns and the engine will not download the item. Cancelling
+     * is only offered while no synchronization is running (§14).
+     */
+    fun cancelRetrieval(item: LibraryItem.MarkedItem) = setSync(item, sync = false)
+
+    private fun setSync(item: LibraryItem.MarkedItem, sync: Boolean) {
         val current = Sidecar.read(item.sidecar) ?: return
-        Sidecar.write(item.sidecar, current.hash, sync = true)
+        Sidecar.write(item.sidecar, current.hash, sync)
     }
 }

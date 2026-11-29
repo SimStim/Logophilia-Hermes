@@ -204,6 +204,16 @@ which supersedes [design outline.md](design%20outline.md)).
 - **Storage control (spec §14).** A `⋮` menu on every Vault row offers
   Export; top-level rows also offer Remove; removing writes `sync=off` into the item's new
   structured `.hermes` sidecar first, then deletes the private content.
-  The item remains as a greyed row with a Sync on action, and the next
-  sync redownloads it — no immediate transfer when the switch is flipped.
-  Legacy `.hash` metadata is converted after a successful sync.
+  The item remains as a greyed row with a **Retrieve** action; tapping it
+  turns the row bright cobalt and the menu item into **Cancel retrieval**, so
+  the pending download is visible. The next sync redownloads the content —
+  no immediate transfer when the flag is flipped — and cancelling before
+  then restores the greyed, off-marked tombstone. The `⋮` menu is disabled
+  throughout a synchronization. Legacy `.hash` metadata is converted after a
+  successful sync.
+- **Home recents (spec v2.6).** At most three "Recently retrieved" rows,
+  tunable through `HOME_RECENT_LIMIT` in `ui/UiConfig.kt`; tapping one always
+  opens the Vault at its category's top level, so a music album no longer
+  lands straight in its track list. The tapped row is scrolled into view and
+  marked once — Material's `primaryContainer` background with matching ink —
+  until you navigate away; tap the Home recent again to bring the mark back.

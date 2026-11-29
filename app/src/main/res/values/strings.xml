@@ -50,7 +50,11 @@
          cannot be cancelled — the popup shows progress until it finishes. -->
     <string name="library_export">Export</string>
     <string name="library_remove">Remove</string>
+    <!-- §14: a greyed tombstone offers Retrieve; once requested its row
+         turns cobalt and the same menu offers Cancel retrieval until the
+         content is back (or the request is cancelled). -->
     <string name="library_sync_on">Retrieve</string>
+    <string name="library_cancel_retrieval">Cancel retrieval</string>
     <string name="library_more">More options</string>
     <string name="library_remove_title">Remove from the vault</string>
     <string name="library_remove_message">This item will be removed from the vault to free up storage space. When you decide to retrieve it again, the download happens during the next synchronization.</string>
@@ -145,5 +149,5 @@
     <string name="about_description">A Logophilia companion app for easy access to the free loot. Conveniently hands over files to your media apps. Not a persistent vault. (C) 2026 by Eduard Pech.</string>
     <string name="about_version">[ %1$s ]</string>
     <string name="about_latest_features">Latest features</string>
-    <string name="about_release_notes">Export books, whole albums or single tracks to your device storage. Mark content to stop syncing and free up space — retrieve it again from its greyed vault row. Plus a calmer interface, and this popup now tells you what is new after each update.</string>
+    <string name="about_release_notes">Home is calmer: three recently retrieved items, and a tap takes you to the right spot in the Vault. Actions now answer back — a marked item turns cobalt when you ask for a retrieval, and the row you came for is highlighted. And marked retrievals can be undone: the same menu cancels the request before the next sync.</string>
 </resources>

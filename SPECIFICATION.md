@@ -1,7 +1,17 @@
 # Logophilia Hermes — Specification
 
-**Version 2.3 — 2026-11-28.** Supersedes `design outline.md`, which is kept for
-reference only and will be abandoned. v2.3 adds §14, storage control: a
+**Version 2.6 — 2026-11-29.** Supersedes `design outline.md`, which is kept for
+reference only and will be abandoned. v2.6 adds the one-time Vault reveal: a
+Home "Recently retrieved" tap scrolls the item into view in the category list
+and paints that single row with the theme's Material `primaryContainer` /
+`onPrimaryContainer` roles; the mark is cleared on any navigation away. v2.5 shortens Home's recently-retrieved
+list to three rows (the `HOME_RECENT_LIMIT` knob in `ui/UiConfig.kt`) and makes
+every recent tap land at the category's Vault top level — a music album no
+longer opens straight into its track list. v2.4 makes a requested retrieval visible:
+the greyed tombstone turns bright cobalt (`#416392`) and its ⋮ action becomes
+"Cancel retrieval" until the content is back or the request is cancelled. The
+⋮ menu is disabled for the whole of a synchronization, so the flag cannot be
+flipped while the engine is in flight. v2.3 adds §14, storage control: a
 `⋮` menu on Vault rows can remove an item from private storage and mark it
 `sync=off` (the item stays in the vault as a greyed tombstone; re-enabling
 downloads it again at the next sync), with a one-time `.hash` → `.hermes`
@@ -475,8 +485,8 @@ available content and make it easy to open.
 Logophilia logo (bundled assets, § Visual identity) — tappable, it opens the
 info popup (§ The info popup) — the Wi-Fi indicator as a
 large symbol — the same size as the synchronization symbol on the Sync page —
-counts of available books/albums/documents and other items, recently added
-content, quick
+counts of available books/albums/documents and other items, up to three
+recently retrieved rows (`HOME_RECENT_LIMIT` in `ui/UiConfig.kt`), quick
 access to content categories. Home shows no separate sync symbol and no
 colored status circle: sync status lives in the bottom navigation's animated
 Sync icon and on the Sync page; each indicator has exactly one visual home.
@@ -490,11 +500,20 @@ or was first downloaded. Consequences, accepted: on a fresh install
 everything is recent; content is excluded from backups (§2) so restores
 cannot fake recency. No added dates are stored anywhere.
 
-Tapping a recently-added item opens the vault at the item's location (§13
-gave the vault the one-stop surface for everything a file needs): a recent
-archive is browsed one level into it, a recent file lands at its category's
-top level — where the file is listed. Recently-added items never launch an
-external application themselves; the vault's filename tap does.
+Tapping a recently-added item opens the Vault at its category's top level,
+where the item is listed (§13 gave the vault the one-stop surface for
+everything a file needs): files and OST albums alike land there — a music
+album no longer drops the user straight into its track list. The Vault then
+animates that row into view in a long list and marks just that one row with
+the Material 3 `primaryContainer` surface and `onPrimaryContainer` name and ⋮
+ink — theme roles, so the contrast is guaranteed by the color scheme in both
+light and dark, without a hand-picked accent. The mark overrides the
+tombstone colors and the alternating shade. It is deliberately
+one-time: any navigation away — another category, a folder level up or down,
+or a switch to Home/Sync — clears it, so returning shows the ordinary row;
+tapping the Home recent again reveals it anew. Inside the Vault, a folder tap
+still browses one level down (§8 Library). Recently-added items never launch
+an external application themselves; the vault's filename tap does.
 
 ### Library
 
@@ -766,10 +785,15 @@ The user can stop synchronizing an item to free private storage (§2: no
 settings — the controls live in the vault rows).
 
 - **Control:** a trailing `⋮` menu on every Vault row offers Export (§13);
-  top-level rows also offer Remove, and marked-off items are greyed with
-  Material's 38% disabled-content alpha with a menu offering only Retrieve.
-  Rows inside an extracted archive offer Export only — only manifest items
-  can be marked off. The menu is disabled while a synchronization runs.
+  top-level rows also offer Remove. Marked-off items are greyed with
+  Material's 38% disabled-content alpha and offer **Retrieve**; once that is
+  tapped the row turns bright cobalt (`#416392`, the IndicatorBlue used for a
+  pending sync) and the same menu offers **Cancel retrieval**. Rows inside an
+  extracted archive offer Export only — only manifest items can be marked off.
+  The menu is disabled for the whole of a synchronization: the `⋮` button,
+  the popup's expansion and every menu item are all gated on `status.running`,
+  and a menu already open when a run begins is closed at once, so neither a
+  retrieve nor a cancel can change the flag mid-flight.
   The right-aligned menu opens just to the LEFT of the icon column so the
   next rows' icons stay reachable: switching menus is one tap, and the
   non-focusable popup is not modal. Rows alternate mildly between the
@@ -788,14 +812,19 @@ settings — the controls live in the vault rows).
   manifest so the tombstone stays current. Archive in-folder markers are
   untouched; only the top-level tombstone advances.
 - **Re-enabling:** Retrieve flips the flag to `on` only — no immediate
-  download. The next successful sync sees the missing content and
-  downloads the then-current version, so a hasty on/off/on costs nothing
-  but one later sync. The re-download is reported as an **update**, not a
-  new file (the item was already known from its sidecar).
-- **Tombstones:** marked-off items remain in the category listing as
-  greyed rows under their clean item name (never the `.hermes` suffix),
-  including while awaiting redownload — still officially in the vault,
-  unlike content rotated out by Phase E. Plain files use `<name>.hermes` beside them; archives
+  download. The row turns cobalt at once so the request has visible feedback;
+  the next successful sync sees the missing content and downloads the
+  then-current version, so a hasty on/off/on costs nothing but one later
+  sync. The re-download is reported as an **update**, not a new file (the
+  item was already known from its sidecar). **Cancel retrieval** flips the
+  flag back to `off` while the content is still absent: the greyed tombstone
+  returns, the cobalt clears and no download is queued. Both actions only
+  rewrite the existing hash plus the flag; neither touches content.
+- **Tombstones:** marked-off items remain in the category listing under their
+  clean item name (never the `.hermes` suffix) — grey while off, cobalt while
+  a retrieval is pending — still officially in the vault, unlike content
+  rotated out by Phase E. The color is recorded when the listing is read off
+  the main thread, never re-read during composition. Plain files use `<name>.hermes` beside them; archives
   use a top-level `<basename>.hermes` copied from the in-folder marker so
   the state survives removal of the directory.
 

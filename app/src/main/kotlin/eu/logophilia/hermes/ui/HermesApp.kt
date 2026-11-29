@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -34,6 +35,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -144,8 +146,12 @@ fun HermesApp(
     var current by rememberSaveable { mutableStateOf(Section.Home) }
     var libraryCategory by rememberSaveable { mutableStateOf(Category.Books.name) }
     // §8: the folder currently browsed inside the Library — hoisted here so
-    // Home's recently-added folder items can open the Library one level deep.
+    // Home and the Vault's own folder taps share one browse level.
     var libraryBrowse by remember { mutableStateOf<LibraryItem.FolderItem?>(null) }
+    // §8: the Home recent tapped last, revealed and marked in the Vault until
+    // the user navigates away. Plain `remember`: the marker is one-time and
+    // intentionally does not survive a rotation or a process restart.
+    var revealedItem by remember { mutableStateOf<String?>(null) }
     val status by coordinator.status.collectAsState()
     val wifi by coordinator.wifi.collectAsState()
     val wifiDetail by coordinator.wifiDetail.collectAsState()
@@ -241,7 +247,13 @@ fun HermesApp(
                 Section.entries.forEach { section ->
                     NavigationBarItem(
                         selected = current == section,
-                        onClick = { current = section },
+                        onClick = {
+                            // §8: leaving the Vault is navigating away — the
+                            // one-time reveal marker must not greet us on
+                            // return; tap the Home recent again to redo it.
+                            if (current != section) revealedItem = null
+                            current = section
+                        },
                         icon = {
                             // §8: the bottom navigation's Sync icon plays the
                             // rotation animation while a synchronization runs
@@ -267,6 +279,7 @@ fun HermesApp(
         // the chips, the Home quick access, and Home's recently added all
         // route through this.
         val selectCategory: (Category) -> Unit = { selected ->
+            revealedItem = null // another category = navigated away
             libraryBrowse = null
             libraryCategory = selected.name
         }
@@ -281,13 +294,13 @@ fun HermesApp(
                     current = Section.Library
                 },
                 onOpenRecent = { category, item ->
-                    // §13: tapping a recently-added item opens the VAULT at
-                    // the item's location — the one place everything can be
-                    // done with it (open with handlers §7, export §13). A
-                    // recent archive browses one level in; a recent file
-                    // lands at its category's top level, where it is listed.
-                    selectCategory(category)
-                    if (item is LibraryItem.FolderItem) libraryBrowse = item
+                    // §8: every recently-added item lands at its category's
+                    // top level — files and OST albums alike — and is revealed
+                    // in the long list: the Vault scrolls it into view and
+                    // paints that one row until we navigate away. A folder
+                    // tap there still browses one level down (§8).
+                    selectCategory(category) // clears browse + any old mark
+                    revealedItem = item.name
                     current = Section.Library
                 },
                 modifier = Modifier
@@ -298,19 +311,29 @@ fun HermesApp(
                 contentLayout = contentLayout,
                 selected = category,
                 browse = libraryBrowse,
+                highlightName = revealedItem,
                 status = status,
                 onSelect = selectCategory,
-                onBrowse = { libraryBrowse = it },
+                onBrowse = {
+                    revealedItem = null // going down or up a level is navigating away
+                    libraryBrowse = it
+                },
                 onOpenFile = { file -> open(file) },
                 onExport = { item ->
                     pendingExport = item
                     exportLauncher.launch(null)
                 },
                 onRemove = { item -> pendingRemove = item },
-                onSyncOn = { item ->
+                onRetrieve = { item ->
                     // Flip only — the next sync redownloads, so a hasty
                     // on/off/on never starts an immediate transfer (§14).
-                    VaultControl.syncOn(item)
+                    VaultControl.requestRetrieval(item)
+                    refreshToken++ // cobalt row replaces the grey one at once
+                },
+                onCancelRetrieval = { item ->
+                    // Flag back off while the content is still absent: the
+                    // greyed tombstone returns and no download is queued.
+                    VaultControl.cancelRetrieval(item)
                     refreshToken++
                 },
                 refresh = refreshToken,
@@ -802,9 +825,9 @@ private fun HomeScreen(
             )
             LazyColumn {
                 items(recent) { (category, item) ->
-                    // §8 Home: recently-added items are tappable — a file opens
-                    // in an external application (§7), an archive opens the
-                    // Library browsed one level into it.
+                    // §8: every recent tap opens the Vault at the category's
+                    // top level, where the item is listed — albums included.
+                    // The Vault's own filename tap then opens or browses it.
                     Text(
                         text = item.name,
                         style = MaterialTheme.typography.bodyLarge,
@@ -850,13 +873,15 @@ private fun LibraryScreen(
     contentLayout: ContentLayout,
     selected: Category,
     browse: LibraryItem.FolderItem?,
+    highlightName: String?,
     status: SyncStatus,
     onSelect: (Category) -> Unit,
     onBrowse: (LibraryItem.FolderItem?) -> Unit,
     onOpenFile: (File) -> Unit,
     onExport: (LibraryItem) -> Unit,
     onRemove: (LibraryItem) -> Unit,
-    onSyncOn: (LibraryItem.MarkedItem) -> Unit,
+    onRetrieve: (LibraryItem.MarkedItem) -> Unit,
+    onCancelRetrieval: (LibraryItem.MarkedItem) -> Unit,
     refresh: Long,
     modifier: Modifier = Modifier,
 ) {
@@ -866,6 +891,17 @@ private fun LibraryScreen(
     // §8/§14: one menu at a time, hoisted so tapping another row's ⋮
     // switches menus in one tap instead of dismissing then reopening.
     var openMenu by remember { mutableStateOf<String?>(null) }
+    // §8: the Vault's own scroll position, controlled below when a Home
+    // "Recently retrieved" tap asks us to reveal an item in a long list.
+    val listState = rememberLazyListState()
+    // §14: a synchronization can start while a ⋮ menu is open — the §4
+    // foreground/network triggers fire independently of the Vault. Close it
+    // the instant a run begins; combined with `expanded = ... && !busy` and
+    // the disabled menu items below, no action stays tappable mid-sync, so
+    // a retrieval can never be cancelled while the engine is in flight.
+    LaunchedEffect(status.running) {
+        if (status.running) openMenu = null
+    }
     Column(modifier = modifier.padding(16.dp)) {
         // Chips centered like on the Home page, with the same 4 dp compact
         // spacing between them (§8). Every tap returns to the chosen category's
@@ -905,6 +941,21 @@ private fun LibraryScreen(
                     LibraryContent.contents(inside)
                 }
             }
+        }
+        // §8: reveal the Home recent that brought us here. The listing is
+        // read asynchronously, so wait for it, find the row by its clean
+        // name and animate it into view — Material's legible programmatic
+        // scroll, rather than a jump that loses the surrounding context.
+        // One shot only: the list re-reads on every sync phase and flag
+        // flip, so re-scrolling then would yank the view back every time.
+        var revealed by remember(highlightName) { mutableStateOf(false) }
+        LaunchedEffect(highlightName, listing) {
+            val items = listing
+            val name = highlightName
+            if (name == null || revealed || items == null) return@LaunchedEffect
+            val index = items.indexOfFirst { it.name == name }
+            if (index >= 0) listState.animateScrollToItem(index)
+            revealed = true // consume once, even if the item is already gone
         }
         if (browse != null) {
             // The up affordance: a 24 dp arrow in a 48 dp IconButton (the
@@ -948,11 +999,12 @@ private fun LibraryScreen(
                     )
                 }
             } else {
-                LazyColumn {
+                LazyColumn(state = listState) {
                     itemsIndexed(items) { index, item ->
                         LibraryRow(
                             item = item,
                             canMark = browse == null, // only manifest items can be marked off
+                            highlighted = highlightName == item.name,
                             busy = status.running,
                             // Mild tonal alternation keeps each ⋮ tied to its
                             // row when names are short; theme handles light
@@ -969,7 +1021,8 @@ private fun LibraryScreen(
                             onOpenFile = onOpenFile,
                             onExport = onExport,
                             onRemove = onRemove,
-                            onSyncOn = onSyncOn,
+                            onRetrieve = onRetrieve,
+                            onCancelRetrieval = onCancelRetrieval,
                         )
                     }
                 }
@@ -981,14 +1034,22 @@ private fun LibraryScreen(
 /**
  * One Vault row (§8, §13, §14): the name and a ⋮ menu — Export everywhere
  * (including inside extracted albums, where a single track can be saved),
- * plus Remove / Sync on for top-level manifest items. Marked-off items
- * are greyed with Material's 38% disabled-content alpha: they are still
- * officially in the vault, just not stored locally.
+ * plus Remove for top-level manifest items. Off-marked tombstones are greyed
+ * with Material's 38% disabled-content alpha and offer Retrieve; once the
+ * request is made the same row turns cobalt (IndicatorBlue) and offers
+ * Cancel retrieval until the content is back. They are still officially in
+ * the vault, just not stored locally. The whole menu is disabled while a
+ * synchronization runs, so the flag cannot change mid-flight. [highlighted]
+ * paints a one-time Material `primaryContainer` row with `onPrimaryContainer`
+ * ink for the Home recent that brought the user here, overriding both the
+ * tombstone colors and the alternating shade until the view is left. The
+ * theme's own roles keep the contrast right in light and dark (§8).
  */
 @Composable
 private fun LibraryRow(
     item: LibraryItem,
     canMark: Boolean,
+    highlighted: Boolean,
     busy: Boolean,
     shade: Boolean,
     menuExpanded: Boolean,
@@ -998,17 +1059,20 @@ private fun LibraryRow(
     onOpenFile: (File) -> Unit,
     onExport: (LibraryItem) -> Unit,
     onRemove: (LibraryItem) -> Unit,
-    onSyncOn: (LibraryItem.MarkedItem) -> Unit,
+    onRetrieve: (LibraryItem.MarkedItem) -> Unit,
+    onCancelRetrieval: (LibraryItem.MarkedItem) -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .then(
-                if (shade) {
-                    Modifier.background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                } else {
-                    Modifier
+                when {
+                    // Material's own selected-container roles: contrast is
+                    // guaranteed by the theme in both light and dark (§8).
+                    highlighted -> Modifier.background(MaterialTheme.colorScheme.primaryContainer)
+                    shade -> Modifier.background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                    else -> Modifier
                 },
             )
             // Material list-item inset for the name — 20 dp lands the
@@ -1021,10 +1085,16 @@ private fun LibraryRow(
         Text(
             text = item.name,
             style = MaterialTheme.typography.bodyLarge,
-            color = if (item is LibraryItem.MarkedItem) {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            } else {
-                Color.Unspecified
+            // §8: the reveal marker reads in the theme's matching on-container
+            // role. §14: otherwise cobalt text means "retrieval requested,
+            // download pending" and grey means "off, nothing requested" —
+            // both are tombstones.
+            color = when {
+                highlighted -> MaterialTheme.colorScheme.onPrimaryContainer
+                item is LibraryItem.MarkedItem && item.awaitingRetrieval -> IndicatorBlue
+                item is LibraryItem.MarkedItem ->
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                else -> Color.Unspecified
             },
             modifier = Modifier
                 .weight(1f)
@@ -1049,10 +1119,20 @@ private fun LibraryRow(
                 Icon(
                     painterResource(R.drawable.ic_more),
                     contentDescription = stringResource(R.string.library_more),
+                    // The marker's container background needs its matching
+                    // on-container ink on both controls, not just the name.
+                    tint = if (highlighted) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        LocalContentColor.current
+                    },
                 )
             }
             DropdownMenu(
-                expanded = menuExpanded,
+                // `busy` also gates expansion: if a sync starts with the
+                // popup already open, it disappears in the same frame the
+                // row's ⋮ button becomes disabled (§14).
+                expanded = menuExpanded && !busy,
                 onDismissRequest = onMenuDismiss,
                 // Opens immediately to the LEFT of the ⋮ column so the
                 // icons of the rows below stay reachable — one tap
@@ -1060,16 +1140,31 @@ private fun LibraryRow(
                 offset = DpOffset((-140).dp, 0.dp),
                 properties = PopupProperties(focusable = false),
             ) {
+                // Every item is explicitly disabled while a sync runs — a
+                // second guard in case a popup is still on screen for the
+                // frame in which the status flips (§14).
                 when {
-                    item is LibraryItem.MarkedItem -> DropdownMenuItem(
-                        text = { Text(stringResource(R.string.library_sync_on)) },
-                        onClick = {
-                            onMenuDismiss()
-                            onSyncOn(item)
-                        },
-                    )
+                    item is LibraryItem.MarkedItem -> {
+                        val awaiting = item.awaitingRetrieval
+                        DropdownMenuItem(
+                            enabled = !busy,
+                            text = {
+                                Text(
+                                    stringResource(
+                                        if (awaiting) R.string.library_cancel_retrieval
+                                        else R.string.library_sync_on,
+                                    ),
+                                )
+                            },
+                            onClick = {
+                                onMenuDismiss()
+                                if (awaiting) onCancelRetrieval(item) else onRetrieve(item)
+                            },
+                        )
+                    }
                     canMark -> {
                         DropdownMenuItem(
+                            enabled = !busy,
                             text = { Text(stringResource(R.string.library_export)) },
                             onClick = {
                                 onMenuDismiss()
@@ -1077,6 +1172,7 @@ private fun LibraryRow(
                             },
                         )
                         DropdownMenuItem(
+                            enabled = !busy,
                             text = { Text(stringResource(R.string.library_remove)) },
                             onClick = {
                                 onMenuDismiss()
@@ -1085,6 +1181,7 @@ private fun LibraryRow(
                         )
                     }
                     else -> DropdownMenuItem( // browsed row: no manifest item to remove
+                        enabled = !busy,
                         text = { Text(stringResource(R.string.library_export)) },
                         onClick = {
                             onMenuDismiss()

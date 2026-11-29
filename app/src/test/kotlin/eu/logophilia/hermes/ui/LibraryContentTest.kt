@@ -39,10 +39,11 @@ class LibraryContentTest {
         assertEquals(listOf("Book.epub"), items.map { it.name })
         assertTrue(items.single() is LibraryItem.MarkedItem)
         assertEquals(sidecar, (items.single() as LibraryItem.MarkedItem).sidecar)
+        assertFalse((items.single() as LibraryItem.MarkedItem).awaitingRetrieval)
     }
 
     @Test
-    fun `a sidecar awaiting redownload keeps a clean name`() {
+    fun `a sidecar awaiting redownload keeps a clean name and is marked as pending`() {
         layout.createDirectories()
         File(layout.books, "Book.epub.hermes").apply {
             writeText("${"a".repeat(64)}\nsync=on\n")
@@ -52,6 +53,7 @@ class LibraryContentTest {
 
         assertEquals(listOf("Book.epub"), items.map { it.name })
         assertTrue(items.single() is LibraryItem.MarkedItem)
+        assertTrue((items.single() as LibraryItem.MarkedItem).awaitingRetrieval)
     }
 
     @Test
@@ -231,6 +233,24 @@ class LibraryContentTest {
             recent.map { it.second.name },
         )
         assertTrue(recent.first().second is LibraryItem.FolderItem)
+    }
+
+    @Test
+    fun `recent defaults to the three newest items and the knob is overridable`() {
+        layout.createDirectories()
+        repeat(5) { i ->
+            File(layout.books, "B$i.epub").apply {
+                writeText("b$i")
+                setLastModified((i + 1) * 1_000L)
+            }
+        }
+
+        // Three rows by default, newest first (§8 Home / UiConfig knob).
+        assertEquals(
+            listOf("B4.epub", "B3.epub", "B2.epub"),
+            LibraryContent.recent(layout).map { it.second.name },
+        )
+        assertEquals(5, LibraryContent.recent(layout, limit = 5).size)
     }
 
     @Test

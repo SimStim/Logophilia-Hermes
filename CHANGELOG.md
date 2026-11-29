@@ -1,9 +1,41 @@
 # Changelog
 
 All notable changes to **Logophilia Hermes**. Format loosely follows
-[Keep a Changelog](https://keepachangelog.com/). The pending changes below
-ship together as the **0.0.5 → 0.0.6** update; single
-modifications are not released.
+[Keep a Changelog](https://keepachangelog.com/). The 0.0.7 release below
+ships the **0.0.6 → 0.0.7** update; single modifications are not released.
+
+## 0.0.7 — 2026-11-29
+
+### Added
+
+- **One-time reveal marker for "Recently retrieved" taps (§8).** The Vault
+  animates the tapped row into view even in a long category list and paints
+  that one row with Material 3's `primaryContainer` background and matching
+  `onPrimaryContainer` ink for the name and ⋮ control, so the contrast holds
+  in both light and dark themes. Leaving the view — another category, a folder
+  level up or down, or a switch to Home/Sync — clears the mark; tap the Home
+  recent again to reveal it anew.
+
+### Fixed
+
+- **Home's "Recently retrieved" list now shows three rows, not five (§8).**
+  The count is a `HOME_RECENT_LIMIT` knob in the new `ui/UiConfig.kt`, so it
+  can be tuned by hand and reinstalled without touching the listing code.
+- **Every "Recently retrieved" tap now opens the Vault at the category's top
+  level.** A music album no longer jumps straight into its track list; the
+  album is listed at the top level like every other recent item, and a folder
+  tap there still browses one level down.
+- **Retrieving a marked-off item now gives immediate feedback (§14).** The
+  greyed row turns bright cobalt (`#416392`) as soon as Retrieve is tapped,
+  and the same ⋮ menu changes to **Cancel retrieval**. Cancelling puts the
+  item back to "not present, `sync=off`, greyed" — neither action starts a
+  transfer; the redownload still happens at the next sync.
+- **The Vault ⋮ menu is now disabled for the whole of a synchronization.**
+  The button was already gated on `status.running`, but a menu opened just
+  before a background trigger could stay on screen and tappable: it is now
+  closed the moment a run begins, its popup is not expanded while one runs,
+  and every menu item is explicitly disabled too — so a retrieval cannot be
+  cancelled mid-flight.
 
 ## 0.0.6 — 2026-11-29
 

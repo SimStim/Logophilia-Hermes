@@ -12,8 +12,14 @@ import androidx.compose.ui.graphics.Color
  *   reachable.
  * - [IndicatorAmber] — the Wi-Fi symbol when the greeting did not answer
  *   successfully on an unmetered network.
- * - [IndicatorBlue] — the synchronization symbol while the manifest request
- *   waits for the server ("Contacting server…").
+ * - [IndicatorBlue] — bright cobalt: the synchronization symbol while the
+ *   manifest request waits for the server ("Contacting server…"), and the
+ *   Vault row of an item whose retrieval was requested but not yet
+ *   downloaded (§14). One cobalt for both "pending" states.
+ *
+ * The one-time reveal marker (§8) is deliberately not listed here: it uses
+ * the theme's `primaryContainer` / `onPrimaryContainer` roles, so its
+ * contrast follows the light/dark (and dynamic) color scheme.
  *
  * The failure red and the neutral placeholder are deliberately not fixed
  * here: they use MaterialTheme.colorScheme.error and .outline so they always

@@ -138,7 +138,7 @@ new version on a cold start (first install included).
 | `about_description` | A Logophilia companion app for easy access to the free loot. … (C) 2026 by Eduard Pech. | Popup description (static, ends with the copyright notice) |
 | `about_version` | [ %1$s ] | Popup version line |
 | `about_latest_features` | Latest features | Popup heading separating the static description from the release notes |
-| `about_release_notes` | Export books, whole albums or single tracks… | Popup block under that heading; rewritten every release (this one covers export, mark/retrieve, the visual pass and the popup itself) |
+| `about_release_notes` | Home is calmer: three recently retrieved items, and a tap takes you to the right spot in the Vault… Actions now answer back… And marked retrievals can be undone… | Popup block under that heading; rewritten every release (0.0.7 covers the calmer Home and reveal, the visual feedback for actions, and cancellation/undo of marked retrievals) |
 
 **Release workflow:** every release rewrites `about_release_notes` by hand
 and bumps `versionName` — the popup fires on the version change, so a
@@ -152,6 +152,7 @@ reject an unchanged build over an installed one).
 | `library_export` | Export | `⋮` menu item on every Library row (§13–14) |
 | `library_remove` | Remove | `⋮` menu item for a live Vault item (§14) |
 | `library_sync_on` | Retrieve | `⋮` menu item for a greyed marked-off item (§14) |
+| `library_cancel_retrieval` | Cancel retrieval | Same `⋮` slot once Retrieve was tapped and the row turned cobalt; flips the flag back off (§14) |
 | `library_more` | More options | `⋮` icon `contentDescription` (§14) |
 | `library_remove_title` | Remove from the vault | Confirmation dialog title (§14) |
 | `library_remove_message` | This item will be removed… download happens during the next synchronization. | Confirmation dialog body: removal + redownload warning (§14) |
@@ -167,6 +168,13 @@ reject an unchanged build over an installed one).
 | `export_error_open` | Cannot open %1$s for writing | Export failure detail |
 | `export_error_not_folder` | %1$s is not a folder | Export failure detail (name collision) |
 | `export_error_incomplete` | Copy incomplete: %1$s | Export failure detail (short copy; the partial document is removed) |
+
+A greyed tombstone's `⋮` reads **Retrieve**; once tapped, its name turns
+bright cobalt (`#416392`, the IndicatorBlue in `IndicatorColors.kt`) and the
+same slot reads **Cancel retrieval** until the content is back or the request
+is cancelled (§14). The whole `⋮` menu is disabled while a synchronization
+runs, so neither action can flip the flag mid-flight. The cobalt itself is a
+color, not copy, so it stays in code with the other indicator colors.
 
 A running export cannot be dismissed (§13: no half-copied state); the
 counts report what the export did, including the skipped already-present
