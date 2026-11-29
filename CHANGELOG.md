@@ -2,7 +2,7 @@
 
 All notable changes to **Logophilia Hermes**. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/). The pending changes below
-ship together as the **0.0.5 → 0.0.6** update (see `changes.txt`); single
+ship together as the **0.0.5 → 0.0.6** update; single
 modifications are not released.
 
 ## 0.0.6 — 2026-11-29
@@ -65,6 +65,16 @@ modifications are not released.
 
 ### Fixed
 
+- Vault rows now inset the name 20 dp on the left and nothing on the
+  right (the ⋮ button already insets its glyph), so the list block lines
+  up with the chips above instead of sitting left of them.
+- The What's-new popup gained a "Latest features" heading to separate the
+  static description from the release notes.
+- A short or failed export copy no longer leaves a truncated file that
+  later counts as "already existed" — only the document created by that
+  export is removed; completed files stay and a re-tap finishes the job.
+- Sync timing restored for release: a five-minute cooldown and 15 s connect
+  / 30 s read network timeouts (the 5 s values were development knobs).
 - The Library's bulky back arrow was replaced by a smaller, centered up
   arrow (24 dp glyph in a 48 dp IconButton — same touch target, less ink).
 - The Vault's `⋮` menu now opens beside its icon instead of at the far

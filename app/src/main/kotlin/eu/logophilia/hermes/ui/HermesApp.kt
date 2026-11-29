@@ -397,6 +397,10 @@ fun HermesApp(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
                     Text(stringResource(R.string.about_description))
+                    Text(
+                        text = stringResource(R.string.about_latest_features),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
                     Text(stringResource(R.string.about_release_notes))
                 }
             },
@@ -1006,7 +1010,13 @@ private fun LibraryRow(
                 } else {
                     Modifier
                 },
-            ),
+            )
+            // Material list-item inset for the name — 20 dp lands the
+            // name on the same keyline as the centered chip row. No end
+            // inset: the IconButton already centers its 24 dp glyph
+            // inside a 48 dp box (~12 dp built-in), so extra padding
+            // there would double the right gap and shift the block left.
+            .padding(start = 20.dp),
     ) {
         Text(
             text = item.name,

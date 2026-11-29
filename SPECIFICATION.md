@@ -531,7 +531,8 @@ new version on a cold start — first installs included. Content, top to
 bottom: the full app name "Logophilia Hermes" as the title (the popup does
 not repeat the logophilia logo, whose wordmark would make it redundant),
 the version line, the static description ending with the copyright notice,
-and the release's latest features — rewritten by hand for every release,
+a "Latest features" heading, and the release's latest features — rewritten
+by hand for every release,
 together with the versionName bump (the popup fires on the change).
 
 Mechanics: a version marker in the app's private storage

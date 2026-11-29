@@ -137,7 +137,8 @@ new version on a cold start (first install included).
 |---|---|---|
 | `about_description` | A Logophilia companion app for easy access to the free loot. … (C) 2026 by Eduard Pech. | Popup description (static, ends with the copyright notice) |
 | `about_version` | [ %1$s ] | Popup version line |
-| `about_release_notes` | Hermes now shows its latest features here after every update. | Popup last block |
+| `about_latest_features` | Latest features | Popup heading separating the static description from the release notes |
+| `about_release_notes` | Export books, whole albums or single tracks… | Popup block under that heading; rewritten every release (this one covers export, mark/retrieve, the visual pass and the popup itself) |
 
 **Release workflow:** every release rewrites `about_release_notes` by hand
 and bumps `versionName` — the popup fires on the version change, so a
@@ -165,6 +166,7 @@ reject an unchanged build over an installed one).
 | `export_error_create` | Cannot create %1$s | Export failure detail (file/folder creation) |
 | `export_error_open` | Cannot open %1$s for writing | Export failure detail |
 | `export_error_not_folder` | %1$s is not a folder | Export failure detail (name collision) |
+| `export_error_incomplete` | Copy incomplete: %1$s | Export failure detail (short copy; the partial document is removed) |
 
 A running export cannot be dismissed (§13: no half-copied state); the
 counts report what the export did, including the skipped already-present

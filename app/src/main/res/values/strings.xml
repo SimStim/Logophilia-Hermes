@@ -74,6 +74,7 @@
     <string name="export_error_create">Cannot create %1$s</string>
     <string name="export_error_open">Cannot open %1$s for writing</string>
     <string name="export_error_not_folder">%1$s is not a folder</string>
+    <string name="export_error_incomplete">Copy incomplete: %1$s</string>
 
     <!-- Opening files with external applications (§7) -->
     <string name="open_missing_title">No app can open this</string>
@@ -143,5 +144,6 @@
          together with the versionName bump (the popup fires on the change). -->
     <string name="about_description">A Logophilia companion app for easy access to the free loot. Conveniently hands over files to your media apps. Not a persistent vault. (C) 2026 by Eduard Pech.</string>
     <string name="about_version">[ %1$s ]</string>
-    <string name="about_release_notes">Hermes now shows its latest features here after every update.</string>
+    <string name="about_latest_features">Latest features</string>
+    <string name="about_release_notes">Export books, whole albums or single tracks to your device storage. Mark content to stop syncing and free up space — retrieve it again from its greyed vault row. Plus a calmer interface, and this popup now tells you what is new after each update.</string>
 </resources>

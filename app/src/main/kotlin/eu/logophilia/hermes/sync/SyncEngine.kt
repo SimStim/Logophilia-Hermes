@@ -7,15 +7,10 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * The cooldown between attempts, regardless of outcome (§4). Single knob,
- * compile-time only (§2: no persisted settings).
- *
- * TEMPORARY for the 0.0.6 testing round: 5 s, so attempts can be re-triggered
- * immediately while observing the app. Bump back to **5 minutes**
- * (`5L * 60 * 1000`) before the release — the politeness cooldown is a
- * shipping behavior (§4).
+ * The five-minute cooldown between attempts, regardless of outcome (§4) —
+ * a shipping behavior, not a testing knob. Compile-time only (§2).
  */
-const val COOLDOWN_MILLIS = 5L * 1000
+const val COOLDOWN_MILLIS = 5L * 60 * 1000
 
 /** §5 Phase C 1: the per-commit gate re-check refused — the attempt stops. */
 internal const val NETWORK_GATE_LOST_MESSAGE =

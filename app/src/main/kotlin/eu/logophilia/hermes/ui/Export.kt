@@ -82,14 +82,29 @@ object Exporter {
                         OpenWith.mimeType(planned.source.name),
                         name,
                     ) ?: throw IOException(context.getString(R.string.export_error_create, name))
-                    planned.source.inputStream().use { input ->
-                        document.uri.let { uri ->
-                            context.contentResolver.openOutputStream(uri)
-                        }?.use { output ->
-                            input.copyTo(output)
-                        } ?: throw IOException(context.getString(R.string.export_error_open, name))
+                    try {
+                        val written = planned.source.inputStream().use { input ->
+                            context.contentResolver.openOutputStream(document.uri)?.use { output ->
+                                input.copyTo(output)
+                            } ?: throw IOException(
+                                context.getString(R.string.export_error_open, name),
+                            )
+                        }
+                        // A short copy must not survive as "already there"
+                        // on the next attempt (§13).
+                        if (written != planned.source.length()) {
+                            throw IOException(
+                                context.getString(R.string.export_error_incomplete, name),
+                            )
+                        }
+                        copied++
+                    } catch (e: Exception) {
+                        // Only remove the document THIS export just created —
+                        // never anything the user had before. Completed files
+                        // from this run stay, and a re-tap copies the rest.
+                        document.delete()
+                        throw e
                     }
-                    copied++
                 }
             }
         } catch (e: Exception) {
