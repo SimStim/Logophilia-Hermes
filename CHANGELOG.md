@@ -4,6 +4,17 @@ All notable changes to **Logophilia Hermes**. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/). The 0.0.7 release below
 ships the **0.0.6 → 0.0.7** update; single modifications are not released.
 
+## Upcoming (0.0.8)
+
+### Fixed
+
+- **Changing the state of a revealed Vault row now shows its new colors.**
+  The one-time Home-recent marker used to survive Remove, Retrieve and Cancel
+  retrieval: the menus changed as expected, but the marker's background and
+  ink kept hiding the greyed or cobalt text. The mark is now dropped when
+  that row's storage state actually changes — on Remove *confirmation* (not
+  on a cancelled dialog), and on either retrieval flag flip.
+
 ## 0.0.7 — 2026-11-29
 
 ### Added

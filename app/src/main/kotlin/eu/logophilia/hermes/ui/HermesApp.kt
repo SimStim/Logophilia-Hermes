@@ -152,6 +152,13 @@ fun HermesApp(
     // the user navigates away. Plain `remember`: the marker is one-time and
     // intentionally does not survive a rotation or a process restart.
     var revealedItem by remember { mutableStateOf<String?>(null) }
+    // §8: a storage-state change repaints the row (grey off / cobalt pending),
+    // so the one-time reveal marker on that same row must go — otherwise its
+    // container background and ink keep masking the new colors. Only called
+    // on confirmation: cancelling a dialog must change nothing.
+    fun dropRevealFor(item: LibraryItem) {
+        if (revealedItem == item.name) revealedItem = null
+    }
     val status by coordinator.status.collectAsState()
     val wifi by coordinator.wifi.collectAsState()
     val wifiDetail by coordinator.wifiDetail.collectAsState()
@@ -327,12 +334,14 @@ fun HermesApp(
                 onRetrieve = { item ->
                     // Flip only — the next sync redownloads, so a hasty
                     // on/off/on never starts an immediate transfer (§14).
+                    dropRevealFor(item) // let the cobalt text show, not the marker
                     VaultControl.requestRetrieval(item)
                     refreshToken++ // cobalt row replaces the grey one at once
                 },
                 onCancelRetrieval = { item ->
                     // Flag back off while the content is still absent: the
                     // greyed tombstone returns and no download is queued.
+                    dropRevealFor(item) // let the grey text show, not the marker
                     VaultControl.cancelRetrieval(item)
                     refreshToken++
                 },
@@ -495,6 +504,7 @@ fun HermesApp(
             },
             confirmButton = {
                 TextButton(onClick = {
+                    dropRevealFor(item) // the greyed row must not stay marked
                     VaultControl.markOff(
                         contentLayout,
                         Category.valueOf(libraryCategory),

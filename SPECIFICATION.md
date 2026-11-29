@@ -1,7 +1,10 @@
 # Logophilia Hermes — Specification
 
-**Version 2.6 — 2026-11-29.** Supersedes `design outline.md`, which is kept for
-reference only and will be abandoned. v2.6 adds the one-time Vault reveal: a
+**Version 2.7 — 2026-11-29 (upcoming, 0.0.8).** Supersedes `design outline.md`,
+which is kept for reference only and will be abandoned. v2.7 clears the
+one-time Vault reveal marker as soon as the revealed row's storage state
+changes (Remove confirmed, Retrieve or Cancel retrieval), so its new grey or
+cobalt text is visible at once. v2.6 adds the one-time Vault reveal: a
 Home "Recently retrieved" tap scrolls the item into view in the category list
 and paints that single row with the theme's Material `primaryContainer` /
 `onPrimaryContainer` roles; the mark is cleared on any navigation away. v2.5 shortens Home's recently-retrieved
@@ -511,7 +514,10 @@ light and dark, without a hand-picked accent. The mark overrides the
 tombstone colors and the alternating shade. It is deliberately
 one-time: any navigation away — another category, a folder level up or down,
 or a switch to Home/Sync — clears it, so returning shows the ordinary row;
-tapping the Home recent again reveals it anew. Inside the Vault, a folder tap
+tapping the Home recent again reveals it anew. It also clears when that row's
+own storage state changes (a confirmed Remove, Retrieve or Cancel retrieval),
+so the greyed or retrieval-pending text shows through immediately instead of
+being masked by the marker. Inside the Vault, a folder tap
 still browses one level down (§8 Library). Recently-added items never launch
 an external application themselves; the vault's filename tap does.
 

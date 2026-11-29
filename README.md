@@ -216,4 +216,6 @@ which supersedes [design outline.md](design%20outline.md)).
   opens the Vault at its category's top level, so a music album no longer
   lands straight in its track list. The tapped row is scrolled into view and
   marked once — Material's `primaryContainer` background with matching ink —
-  until you navigate away; tap the Home recent again to bring the mark back.
+  until you navigate away or change that item's state from the dot-menu, so
+  its grey/cobalt text becomes visible; tap the Home recent again to bring the
+  mark back.
