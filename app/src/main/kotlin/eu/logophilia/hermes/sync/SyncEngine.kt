@@ -197,6 +197,15 @@ class SyncEngine(
         downloadAndCommitEach(work, downloads, extracts) // Phase C–D, file by file
         phase(SyncPhase.COMMITTING)   // obsolete-content cleanup (§5 Phase E)
         val removed = cleanup(work)   // Phase E 1–3
+        // §6: one-time legacy .hash → .hermes conversion, after a SUCCESSFUL
+        // sync — at that point every file matches the manifest and nothing
+        // has been marked off yet. Best effort: a failure is retried on the
+        // next successful sync.
+        try {
+            SidecarMigration.migrate(layout)
+        } catch (_: Exception) {
+            // The committed content is already safe; metadata catches up later.
+        }
         SyncOutcome.Success(added = work.addedCount, updated = work.updatedCount, removed = removed)
     } catch (e: Exception) {
         SyncOutcome.Failure(describe(e), e)
@@ -213,6 +222,19 @@ class SyncEngine(
             val placement = ContentClassifier.classify(entry.name)
             placements[entry.name] = placement
             val target = targetOf(placement, entry.name)
+            // §14: the user's off switch is checked BEFORE currency — a
+            // missing file would otherwise look "not current" and download.
+            // While off the stored hash follows the manifest (so the
+            // tombstone stays current); re-enabling clears the flag, and
+            // the existence check below then forces the redownload.
+            val sidecar = canonicalSidecarFor(placement, entry.name)
+            val marked = Sidecar.read(sidecar)
+            if (marked?.sync == false) {
+                if (marked.hash != entry.sha256) {
+                    Sidecar.write(sidecar, entry.sha256, sync = false)
+                }
+                continue
+            }
             val current = when (placement) {
                 is Placement.Plain -> {
                     if (!target.isFile) {
@@ -220,9 +242,13 @@ class SyncEngine(
                     } else {
                         // Currency ⟺ the sidecar matches the manifest sha256;
                         // a missing sidecar self-heals by hashing once (§5 Phase B).
-                        val known = layout.sidecarOf(target).readMetadataOrNull()
+                        // The canonical .hermes file carries a sync line (§14),
+                        // the legacy .hash file is one hash line — both read as
+                        // the same hash here until migration converts them.
+                        val known = Sidecar.read(layout.sidecarOf(target))?.hash
+                            ?: layout.legacySidecarOf(target).readMetadataOrNull()
                         val hash = known ?: sha256Of(target)
-                            .also { layout.sidecarOf(target).writeText(it) }
+                            .also { Sidecar.write(layout.sidecarOf(target), it) }
                         hash == entry.sha256
                     }
                 }
@@ -234,7 +260,13 @@ class SyncEngine(
             }
             if (!current) {
                 required += entry
-                if (!target.exists()) added++
+                if (!target.exists() && Sidecar.read(sidecar) == null) {
+                    // Missing content with no sidecar is a brand-new item;
+                    // a sidecar means the item was known before — a
+                    // re-enabled tombstone re-download counts as an update
+                    // (§14), not a new file.
+                    added++
+                }
             }
         }
         return Work(entries, required, placements, added)
@@ -243,6 +275,17 @@ class SyncEngine(
     private fun targetOf(placement: Placement, name: String): File = when (placement) {
         is Placement.Plain -> File(layout.dirFor(placement.category), name)
         is Placement.Archive -> File(layout.dirFor(placement.category), placement.baseName)
+    }
+
+    /**
+     * §14: the canonical sidecar that carries the user's sync flag. Plain
+     * files keep it beside the file; extracted archives keep a top-level
+     * tombstone (the in-folder marker has no flag and stays untouched).
+     */
+    private fun canonicalSidecarFor(placement: Placement, name: String): File = when (placement) {
+        is Placement.Plain -> File(layout.dirFor(placement.category), name + ContentLayout.SIDECAR_SUFFIX)
+        is Placement.Archive ->
+            File(layout.dirFor(placement.category), placement.baseName + ContentLayout.SIDECAR_SUFFIX)
     }
 
     /**
@@ -294,7 +337,7 @@ class SyncEngine(
                 // sidecar from the manifest value (§5 Phase C 4).
                 val target = File(layout.dirFor(placement.category), entry.name)
                 move(File(downloads, entry.name), target)
-                layout.sidecarOf(target).writeText(entry.sha256)
+                Sidecar.write(layout.sidecarOf(target), entry.sha256, sync = true)
             }
 
             is Placement.Archive -> {
@@ -341,11 +384,18 @@ class SyncEngine(
                     // An expected plain file — checked before the sidecar
                     // heuristic, since a manifest file may itself end in .hash.
                     child.name in plainNames -> {}
-                    child.name.endsWith(ContentLayout.SIDECAR_SUFFIX) -> {
+                    child.name.endsWith(ContentLayout.SIDECAR_SUFFIX) ||
+                        child.name.endsWith(ContentLayout.LEGACY_SIDECAR_SUFFIX) -> {
                         // A sidecar or a stray marker at directory root;
-                        // it survives only while its counterpart does.
-                        val base = child.name.removeSuffix(ContentLayout.SIDECAR_SUFFIX)
-                        if (base !in plainNames) child.delete()
+                        // it survives while its counterpart — a plain file
+                        // or an extracted archive (§14 top-level tombstone) —
+                        // is still in the manifest.
+                        val base = if (child.name.endsWith(ContentLayout.SIDECAR_SUFFIX)) {
+                            child.name.removeSuffix(ContentLayout.SIDECAR_SUFFIX)
+                        } else {
+                            child.name.removeSuffix(ContentLayout.LEGACY_SIDECAR_SUFFIX)
+                        }
+                        if (base !in plainNames && base !in archiveNames) child.delete()
                     }
                     else -> {
                         child.delete()

@@ -49,7 +49,7 @@ class ContentLayoutTest {
     fun `sidecars live next to their file, named name-dot-hash`() {
         layout = layout()
         val file = File(layout.books, "Title.epub")
-        assertEquals(File(layout.books, "Title.epub.hash"), layout.sidecarOf(file))
+        assertEquals(File(layout.books, "Title.epub.hermes"), layout.sidecarOf(file))
     }
 
     @Test

@@ -1,7 +1,11 @@
 # Logophilia Hermes — Specification
 
-**Version 2.2 — 2026-11-28.** Supersedes `design outline.md`, which is kept for
-reference only and will be abandoned. v2.2 regenerates the brand mark: the
+**Version 2.3 — 2026-11-28.** Supersedes `design outline.md`, which is kept for
+reference only and will be abandoned. v2.3 adds §14, storage control: a
+`⋮` menu on Vault rows can remove an item from private storage and mark it
+`sync=off` (the item stays in the vault as a greyed tombstone; re-enabling
+downloads it again at the next sync), with a one-time `.hash` → `.hermes`
+sidecar transition (§6). v2.2 regenerates the brand mark: the
 logo is now the Greek wordmark in the app's own EB Garamond Medium as two
 centered lines, shipped as VectorDrawables (light/dark ink) — resolution-
 independent, launcher included (§ Visual identity). v2.1 adds §13, export to user storage:
@@ -419,6 +423,19 @@ Classification rules (deterministic, filename/extension based):
 `.hash` sidecars and ZIP markers are internal metadata: never listed in the
 UI, never offered to external applications.
 
+Metadata format transition (in progress, §14): sidecars become structured
+`<name>.hermes` files — first line the sha256, second line `sync=on` or
+`sync=off` — written atomically via a sibling temp + rename. A legacy
+one-line `<name>.hash` sidecar is read as `[hash, sync=on]`, so upgrading
+changes no behaviour until a `.hermes` file exists for an item. During the
+transition both suffixes are hidden from the listing and honoured by the
+engine, with `.hermes` taking precedence. After a **successful** sync a
+one-time migration converts legacy sidecars (starting at `sync=on`) and
+copies extracted archives' markers out to top-level `<basename>.hermes`
+tombstones, which survive removal of the directory; it never overwrites
+an existing `.hermes` (a user's flag wins). Plain files keep their
+in-folder marker while they exist.
+
 ## 7. Opening files with external applications
 
 No readers or media players are implemented. Files are handed to installed
@@ -486,7 +503,7 @@ Other. The listing is hierarchical: plain files appear as items; each
 extracted archive appears as a single item named after the archive basename
 without ".zip"; tapping it lists what it contains (`.hash` markers and
 sidecars are never listed). Subdirectories inside an archive are browsed the
-same way — "Back" pops one level — and every display name is the bare
+same way — a centered up arrow pops one level — and every display name is the bare
 file-system name, never a path: if content is nested five levels deep, the
 user taps five times. Opening an item or a contained file launches the
 appropriate external application (§7).
@@ -496,7 +513,7 @@ appropriate external application (§7).
 Current synchronization state, last attempt time, error details, and a
 Manual Sync button that is disabled (greyed out) while the cooldown is
 running. While the cooldown gates the button, the state line reads
-"Cooling down" instead of "Ready to synchronize" — the page and the detail
+"Chilling" instead of "Ready" — the page and the detail
 popup never claim readiness while no attempt is possible. The large
 synchronization symbol on this page is the only
 color-coded sync indicator in the app; tapping it opens a small detail
@@ -711,10 +728,10 @@ from inside the vault (their relative paths are meaningless to an external
 player receiving only the playlist file), and a user may want an EPUB to
 outlive the app. Export copies content out to where the user chooses.
 
-The affordance is a download glyph on every Library row — top-level items,
-folders and files at any depth — between the category chips and the file
-name. The glyph column aligns with the Back arrow's glyph when browsing.
-Tapping the file name keeps its existing behavior (§7: open with handlers).
+The affordance is an Export action in the `⋮` menu of every Library row —
+top-level items and plain files/folders inside extracted albums — so a
+single track can be saved as well as a whole album. Tapping the file name
+keeps its existing behavior (§7: open with handlers).
 
 - **Destination:** the system folder picker (`ACTION_OPEN_DOCUMENT_TREE`)
   asks on every copy; nothing is remembered and no permission is held
@@ -741,6 +758,45 @@ Tapping the file name keeps its existing behavior (§7: open with handlers).
   visible progress essential.
 - No special case for the self-update package: a top-level `.apk` is a
   plain file like any other.
+
+## 14. Storage control
+
+The user can stop synchronizing an item to free private storage (§2: no
+settings — the controls live in the vault rows).
+
+- **Control:** a trailing `⋮` menu on every Vault row offers Export (§13);
+  top-level rows also offer Remove, and marked-off items are greyed with
+  Material's 38% disabled-content alpha with a menu offering only Retrieve.
+  Rows inside an extracted archive offer Export only — only manifest items
+  can be marked off. The menu is disabled while a synchronization runs.
+  The right-aligned menu opens just to the LEFT of the icon column so the
+  next rows' icons stay reachable: switching menus is one tap, and the
+  non-focusable popup is not modal. Rows alternate mildly between the
+  theme's `surface` and `surfaceContainerLowest` tones so short names stay
+  visually tied to their trailing action.
+- **Marking off:** an OK/Cancel dialog warns that the content will be
+  removed from the vault and that switching sync back on will redownload
+  it at the next synchronization. On OK the `sync=off` flag is written
+  into the item's `.hermes` sidecar FIRST — the sidecar is created from
+  the existing hash, legacy sidecar or marker where needed — then the
+  file or extracted folder is deleted. Cancel changes nothing in the
+  vault or the sidecar. Only private-vault content is removed: files
+  already exported to user storage (§13) are never touched.
+- **Synchronization:** Phase B checks the flag before currency — an off
+  item is never downloaded, and while off its stored hash follows the
+  manifest so the tombstone stays current. Archive in-folder markers are
+  untouched; only the top-level tombstone advances.
+- **Re-enabling:** Retrieve flips the flag to `on` only — no immediate
+  download. The next successful sync sees the missing content and
+  downloads the then-current version, so a hasty on/off/on costs nothing
+  but one later sync. The re-download is reported as an **update**, not a
+  new file (the item was already known from its sidecar).
+- **Tombstones:** marked-off items remain in the category listing as
+  greyed rows under their clean item name (never the `.hermes` suffix),
+  including while awaiting redownload — still officially in the vault,
+  unlike content rotated out by Phase E. Plain files use `<name>.hermes` beside them; archives
+  use a top-level `<basename>.hermes` copied from the in-folder marker so
+  the state survives removal of the directory.
 
 Do not use mock API responses in the finished application. Do not leave TODO
 placeholders for essential functionality. Do not silently omit error

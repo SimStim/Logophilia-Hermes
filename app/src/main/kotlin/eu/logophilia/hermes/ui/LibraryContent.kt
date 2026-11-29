@@ -2,6 +2,7 @@ package eu.logophilia.hermes.ui
 
 import eu.logophilia.hermes.sync.Category
 import eu.logophilia.hermes.sync.ContentLayout
+import eu.logophilia.hermes.sync.Sidecar
 import java.io.File
 
 /**
@@ -26,6 +27,18 @@ sealed interface LibraryItem {
     /** A plain file, openable by an external application (§7). */
     data class FileItem(override val name: String, val file: File) : LibraryItem {
         override val lastModified: Long get() = file.lastModified()
+    }
+
+    /**
+     * A marked-off item: still officially in the vault (its manifest name is
+     * current) but removed from private storage to save space (§14). It has
+     * no file to open or export — the only action is switching sync back on.
+     */
+    data class MarkedItem(
+        override val name: String,
+        val sidecar: File,
+    ) : LibraryItem {
+        override val lastModified: Long get() = sidecar.lastModified()
     }
 
     /**
@@ -60,12 +73,29 @@ object LibraryContent {
     fun topLevel(layout: ContentLayout, category: Category): List<LibraryItem> {
         val root = layout.dirFor(category)
         return root.listFiles().orEmpty()
-            .filter { !isInternalMetadata(it) }
-            .map {
-                if (it.isDirectory) {
-                    LibraryItem.FolderItem(name = it.name, directory = it)
-                } else {
-                    LibraryItem.FileItem(name = it.name, file = it)
+            .mapNotNull { child ->
+                when {
+                    // §14: a sidecar with sync=off is the item now — shown
+                    // greyed even while its content is still on disk. A
+                    // sidecar with sync=on but no content is an item
+                    // awaiting the next sync's redownload: still greyed,
+                    // and always shown with the .hermes suffix stripped.
+                    child.isFile &&
+                        child.name.endsWith(ContentLayout.SIDECAR_SUFFIX) &&
+                        (
+                            Sidecar.read(child)?.sync == false ||
+                                !File(
+                                    child.parentFile,
+                                    child.name.removeSuffix(ContentLayout.SIDECAR_SUFFIX),
+                                ).exists()
+                            ) ->
+                        LibraryItem.MarkedItem(
+                            name = child.name.removeSuffix(ContentLayout.SIDECAR_SUFFIX),
+                            sidecar = child,
+                        )
+                    isInternalMetadata(child) -> null
+                    child.isDirectory -> LibraryItem.FolderItem(name = child.name, directory = child)
+                    else -> LibraryItem.FileItem(name = child.name, file = child)
                 }
             }
             .sortedBy { it.name.lowercase() }
@@ -102,11 +132,18 @@ object LibraryContent {
 
     internal fun isInternalMetadata(file: File): Boolean {
         if (!file.isFile) return false // a browsable directory is never metadata
-        if (!file.name.endsWith(ContentLayout.SIDECAR_SUFFIX)) return false
+        val canonical = file.name.endsWith(ContentLayout.SIDECAR_SUFFIX)
+        val legacy = file.name.endsWith(ContentLayout.LEGACY_SIDECAR_SUFFIX)
+        if (!canonical && !legacy) return false
         if (markerPattern.matches(file.name)) return true // ZIP marker
-        // A sidecar is hidden while its file exists beside it; a manifest file
-        // that itself ends in .hash (no sibling base) stays visible.
-        val base = file.name.removeSuffix(ContentLayout.SIDECAR_SUFFIX)
+        // A sidecar is hidden while its file/directory exists beside it; a
+        // manifest file that itself ends in a metadata suffix (no sibling
+        // base) stays visible.
+        val base = if (canonical) {
+            file.name.removeSuffix(ContentLayout.SIDECAR_SUFFIX)
+        } else {
+            file.name.removeSuffix(ContentLayout.LEGACY_SIDECAR_SUFFIX)
+        }
         return File(file.parentFile, base).exists()
     }
 

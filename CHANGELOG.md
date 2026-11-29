@@ -5,7 +5,7 @@ All notable changes to **Logophilia Hermes**. Format loosely follows
 ship together as the **0.0.5 → 0.0.6** update (see `changes.txt`); single
 modifications are not released.
 
-## Unreleased — 0.0.6
+## 0.0.6 — 2026-11-29
 
 ### Added
 
@@ -16,8 +16,8 @@ modifications are not released.
   Logophilia logo on Home, and appears automatically once per new version
   on a cold start (first installs included; never shown again for the
   same version).
-- **Export to user storage (spec §13).** A download glyph on every Vault
-  row — files and folders at any depth — copies the item out of the
+- **Export to user storage (spec §13).** An Export action in every Vault
+  row's `⋮` menu — files and folders at any depth — copies the item out of the
   private vault: the system folder picker asks for the destination on
   every copy, a folder copies with its whole nested structure (so bundled
   playlists finally resolve in user land), a file copies as that file.
@@ -53,8 +53,27 @@ modifications are not released.
 - **Compact category chips**: labels one label step down (`labelMedium`)
   with 4 dp between chips, so all four fit on one line on real screens.
 
+- **Storage control (spec §14).** A `⋮` menu on every Vault row offers
+  **Export**; top-level rows also offer **Remove**; Remove warns that the content will be
+  deleted from the vault and redownloaded on the next sync after
+  re-enabling. Removed items stay in the listing as greyed rows with a
+  **Sync on** action; switching on never starts an immediate download.
+  Legacy `.hash` metadata is converted to structured `.hermes` sidecars
+  after a successful sync; off items are never downloaded and their
+  stored hash follows the manifest. Only private-vault content is removed
+  — exported copies in user storage are untouched.
+
 ### Fixed
 
+- The Library's bulky back arrow was replaced by a smaller, centered up
+  arrow (24 dp glyph in a 48 dp IconButton — same touch target, less ink).
+- The Vault's `⋮` menu now opens beside its icon instead of at the far
+  left, is non-modal, and can be switched to another row in one tap; mild
+  alternating row surfaces make short filenames easier to associate with
+  their action.
+- A marked-off item awaiting redownload no longer shows its `.hermes`
+  sidecar extension in the Vault listing — it keeps a clean, greyed name
+  until the content returns.
 - Touch targets meet the 48 dp Material minimum: recently-added rows and
   the Library back arrow were below it; the back arrow is now a control
   sized to its glyph instead of a full-width row (mis-taps no longer

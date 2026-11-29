@@ -175,9 +175,9 @@ which supersedes [design outline.md](design%20outline.md)).
   per new version on a cold start, first installs included (version marker in
   `hermes_about` SharedPreferences). Dialog bodies stay at the Material
   default (`bodyMedium`); every dialog in the app renders the same.
-- **Export to user storage (spec §13).** A download glyph on every Library
-  row (folders and files, any depth; glyph column aligned with the Back
-  arrow) copies the item out: the system folder picker asks for the
+- **Export to user storage (spec §13).** An Export action in every Library
+  row's `⋮` menu (folders and files, any depth) copies the item out: the
+  system folder picker asks for the
   destination on every copy (nothing remembered, no permissions held), a
   folder copies with its whole nested structure so bundled playlists resolve
   in user land, bookkeeping (`.hash` sidecars, ZIP markers) never leaves the
@@ -201,3 +201,9 @@ which supersedes [design outline.md](design%20outline.md)).
   (`#c8b273`, 8.22:1) in dark mode. Generator: `art/gen_logo.py` (HarfBuzz
   shaping + fontTools outlines from the full EB Garamond variable font,
   OFL); the historical rasters stay in `art/` for reference.
+- **Storage control (spec §14).** A `⋮` menu on every Vault row offers
+  Export; top-level rows also offer Remove; removing writes `sync=off` into the item's new
+  structured `.hermes` sidecar first, then deletes the private content.
+  The item remains as a greyed row with a Sync on action, and the next
+  sync redownloads it — no immediate transfer when the switch is flipped.
+  Legacy `.hash` metadata is converted after a successful sync.

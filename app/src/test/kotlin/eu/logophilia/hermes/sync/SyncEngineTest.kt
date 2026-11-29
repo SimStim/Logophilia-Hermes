@@ -146,7 +146,7 @@ class SyncEngineTest {
 
         assertEquals(SyncOutcome.Success(added = 6, updated = 0, removed = 0), outcome)
         assertEquals("book", File(layout.books, "Book.epub").readText())
-        assertEquals(book.sha256, File(layout.books, "Book.epub.hash").readText())
+        assertEquals(book.sha256, Sidecar.read(File(layout.books, "Book.epub.hermes"))!!.hash)
         assertEquals("audio", File(layout.music, "Track.opus").readText())
         assertEquals("notes", File(layout.documents, "Notes.txt").readText())
         assertEquals("binary", File(layout.other, "Tool.bin").readText())
@@ -220,7 +220,7 @@ class SyncEngineTest {
 
         assertEquals(SyncOutcome.Success(added = 0, updated = 2, removed = 0), outcome)
         assertEquals("book v2", File(layout.books, "Book.epub").readText())
-        assertEquals(bookV2.sha256, File(layout.books, "Book.epub.hash").readText())
+        assertEquals(bookV2.sha256, Sidecar.read(File(layout.books, "Book.epub.hermes"))!!.hash)
         // Full swap, never a merge: the old inner file is gone, the marker updated.
         assertFalse(File(layout.music, "The Pitch 2025 OST/album/track.opus").exists())
         assertEquals("v2", File(layout.music, "The Pitch 2025 OST/album/track2.opus").readText())
@@ -237,7 +237,98 @@ class SyncEngineTest {
         val outcome = engine(FakeClient(book)).attempt()
 
         assertEquals(SyncOutcome.Success(added = 0, updated = 0, removed = 0), outcome)
-        assertEquals(book.sha256, File(file.parentFile, "Book.epub.hash").readText())
+        assertEquals(book.sha256, Sidecar.read(File(file.parentFile, "Book.epub.hermes"))!!.hash)
+    }
+
+    @Test
+    fun `a hermes sidecar with sync on is treated as current`() {
+        layout = before()
+        val book = FakeEntry("Book.epub", bytes("book"))
+        File(layout.books, "Book.epub").writeBytes(book.content)
+        Sidecar.write(File(layout.books, "Book.epub.hermes"), book.sha256, sync = true)
+        val client = FakeClient(book)
+
+        val outcome = engine(client).attempt()
+
+        assertEquals(SyncOutcome.Success(added = 0, updated = 0, removed = 0), outcome)
+        assertEquals(emptyList<String>(), client.downloads)
+    }
+
+    @Test
+    fun `a top-level archive tombstone survives cleanup`() {
+        layout = before()
+        val ost = FakeEntry("The Pitch 2025 OST.zip", zipBytes("album/track.opus" to "ost"))
+        assertTrue(engine(FakeClient(ost)).attempt() is SyncOutcome.Success)
+        // The post-sync migration copied the in-folder marker out:
+        val tombstone = File(layout.music, "The Pitch 2025 OST.hermes")
+        assertTrue(tombstone.isFile)
+        advancePastCooldown()
+
+        val client = FakeClient(ost)
+        assertEquals(SyncOutcome.Success(added = 0, updated = 0, removed = 0), engine(client).attempt())
+
+        // Phase E must keep it — its base is an archive name, not a plain file:
+        assertTrue(tombstone.isFile)
+        assertEquals(emptyList<String>(), client.downloads)
+    }
+
+    @Test
+    fun `sync off skips a changed file but advances its stored hash`() {
+        layout = before()
+        val v1 = FakeEntry("Book.epub", bytes("v1"))
+        assertTrue(engine(FakeClient(v1)).attempt() is SyncOutcome.Success)
+        val sidecar = File(layout.books, "Book.epub.hermes")
+        Sidecar.write(sidecar, v1.sha256, sync = false)
+        File(layout.books, "Book.epub").delete() // mirror the UI's mark-off action
+        val v2 = FakeEntry("Book.epub", bytes("v2"))
+        val client = FakeClient(v2)
+        advancePastCooldown()
+
+        val outcome = engine(client).attempt()
+
+        assertEquals(SyncOutcome.Success(added = 0, updated = 0, removed = 0), outcome)
+        assertEquals(emptyList<String>(), client.downloads)
+        assertEquals(Sidecar(v2.sha256, sync = false), Sidecar.read(sidecar))
+        assertFalse(File(layout.books, "Book.epub").exists())
+    }
+
+    @Test
+    fun `re-enabling sync redownloads the missing file`() {
+        layout = before()
+        val book = FakeEntry("Book.epub", bytes("book"))
+        assertTrue(engine(FakeClient(book)).attempt() is SyncOutcome.Success)
+        val sidecar = File(layout.books, "Book.epub.hermes")
+        Sidecar.write(sidecar, book.sha256, sync = false)
+        File(layout.books, "Book.epub").delete()
+        Sidecar.write(sidecar, book.sha256, sync = true) // the user flips the switch back
+        advancePastCooldown()
+        val client = FakeClient(book)
+
+        val outcome = engine(client).attempt()
+
+        assertEquals(SyncOutcome.Success(added = 0, updated = 1, removed = 0), outcome)
+        assertEquals(listOf("Book.epub"), client.downloads)
+        assertEquals("book", File(layout.books, "Book.epub").readText())
+    }
+
+    @Test
+    fun `sync off skips archive updates and advances the top-level tombstone`() {
+        layout = before()
+        val v1 = FakeEntry("The Pitch 2025 OST.zip", zipBytes("album/track.opus" to "v1"))
+        assertTrue(engine(FakeClient(v1)).attempt() is SyncOutcome.Success)
+        val tombstone = File(layout.music, "The Pitch 2025 OST.hermes")
+        Sidecar.write(tombstone, v1.sha256, sync = false)
+        File(layout.music, "The Pitch 2025 OST").deleteRecursively()
+        val v2 = FakeEntry("The Pitch 2025 OST.zip", zipBytes("album/track.opus" to "v2"))
+        val client = FakeClient(v2)
+        advancePastCooldown()
+
+        val outcome = engine(client).attempt()
+
+        assertEquals(SyncOutcome.Success(added = 0, updated = 0, removed = 0), outcome)
+        assertEquals(emptyList<String>(), client.downloads)
+        assertEquals(Sidecar(v2.sha256, sync = false), Sidecar.read(tombstone))
+        assertFalse(File(layout.music, "The Pitch 2025 OST").exists())
     }
 
     @Test
@@ -250,7 +341,7 @@ class SyncEngineTest {
 
         assertEquals(SyncOutcome.Success(added = 0, updated = 1, removed = 0), outcome)
         assertEquals("actual book", file.readText())
-        assertEquals(book.sha256, File(file.parentFile, "Book.epub.hash").readText())
+        assertEquals(book.sha256, Sidecar.read(File(file.parentFile, "Book.epub.hermes"))!!.hash)
     }
 
     @Test
@@ -269,7 +360,7 @@ class SyncEngineTest {
 
         assertTrue("expected Failure, got $outcome", outcome is SyncOutcome.Failure)
         assertEquals("book v1", File(layout.books, "Book.epub").readText())
-        assertEquals(bookV1.sha256, File(layout.books, "Book.epub.hash").readText())
+        assertEquals(bookV1.sha256, Sidecar.read(File(layout.books, "Book.epub.hermes"))!!.hash)
         assertTrue(layout.temp.listFiles().isNullOrEmpty())
     }
 
@@ -325,7 +416,7 @@ class SyncEngineTest {
 
         assertEquals(SyncOutcome.Success(added = 0, updated = 0, removed = 1), outcome)
         assertFalse(File(layout.music, "Track.opus").exists())
-        assertFalse(File(layout.music, "Track.opus.hash").exists())
+        assertFalse(File(layout.music, "Track.opus.hermes").exists())
         assertEquals("book", File(layout.books, "Book.epub").readText())
     }
 
@@ -442,14 +533,14 @@ class SyncEngineTest {
         assertTrue(engine(client).attempt() is SyncOutcome.Success)
 
         // Simulate a stray sidecar left by an interrupted state.
-        File(layout.books, "Orphan.epub.hash").writeText("stale")
+        File(layout.books, "Orphan.epub.hermes").writeText("stale")
         advancePastCooldown()
 
         val outcome = engine(client).attempt()
 
         assertEquals(SyncOutcome.Success(added = 0, updated = 0, removed = 0), outcome)
-        assertFalse(File(layout.books, "Orphan.epub.hash").exists())
-        assertTrue(File(layout.books, "Book.epub.hash").exists())
+        assertFalse(File(layout.books, "Orphan.epub.hermes").exists())
+        assertTrue(File(layout.books, "Book.epub.hermes").exists())
     }
 
     @Test
@@ -462,7 +553,7 @@ class SyncEngineTest {
 
         assertEquals(SyncOutcome.Success(added = 1, updated = 0, removed = 0), outcome)
         assertEquals("deadbeef", File(layout.other, "release-notes.hash").readText())
-        assertEquals(hashFile.sha256, File(layout.other, "release-notes.hash.hash").readText())
+        assertEquals(hashFile.sha256, Sidecar.read(File(layout.other, "release-notes.hash.hermes"))!!.hash)
     }
 
     @Test
@@ -528,7 +619,7 @@ class SyncEngineTest {
         assertEquals(listOf("New.pdf"), client.downloads)
         // What was committed in this attempt remains (§5 Phase E, §11: 25):
         assertEquals("new", File(layout.documents, "New.pdf").readText())
-        assertEquals(fresh.sha256, File(layout.documents, "New.pdf.hash").readText())
+        assertEquals(fresh.sha256, Sidecar.read(File(layout.documents, "New.pdf.hermes"))!!.hash)
         // The book update never ran; the previous version is untouched:
         assertEquals("book v1", File(layout.books, "Book.epub").readText())
         // Deletions only ever follow a fully successful attempt (§5 Phase E):
@@ -552,11 +643,11 @@ class SyncEngineTest {
         // later checksum mismatch (§5 Phase C, §11: 25):
         assertTrue("expected Failure, got $first", first is SyncOutcome.Failure)
         assertEquals("book".repeat(100), File(layout.books, "Book.epub").readText())
-        assertEquals(book.sha256, File(layout.books, "Book.epub.hash").readText())
+        assertEquals(book.sha256, Sidecar.read(File(layout.books, "Book.epub.hermes"))!!.hash)
         assertEquals("audio", File(layout.music, "The Pitch 2025 OST/album/track.opus").readText())
         assertEquals(ost.sha256, File(layout.music, "The Pitch 2025 OST/${ost.sha256}.hash").readText())
         assertFalse(File(layout.documents, "Extra.pdf").exists())
-        assertTrue(File(layout.documents, "Extra.pdf.hash").exists().not())
+        assertTrue(File(layout.documents, "Extra.pdf.hermes").exists().not())
         // Temp was still discarded with the rejected download (§4, §11: 5):
         assertTrue(layout.temp.listFiles().isNullOrEmpty())
 

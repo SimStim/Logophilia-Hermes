@@ -2,6 +2,7 @@ package eu.logophilia.hermes.ui
 
 import eu.logophilia.hermes.sync.Category
 import eu.logophilia.hermes.sync.ContentLayout
+import eu.logophilia.hermes.sync.Sidecar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,6 +26,47 @@ class LibraryContentTest {
     val temp = TemporaryFolder()
 
     private val layout get() = ContentLayout(temp.root)
+
+    @Test
+    fun `a marked-off sidecar is listed as a greyed item`() {
+        layout.createDirectories()
+        val sidecar = File(layout.books, "Book.epub.hermes").apply {
+            writeText("${"a".repeat(64)}\nsync=off\n")
+        }
+
+        val items = LibraryContent.topLevel(layout, Category.Books)
+
+        assertEquals(listOf("Book.epub"), items.map { it.name })
+        assertTrue(items.single() is LibraryItem.MarkedItem)
+        assertEquals(sidecar, (items.single() as LibraryItem.MarkedItem).sidecar)
+    }
+
+    @Test
+    fun `a sidecar awaiting redownload keeps a clean name`() {
+        layout.createDirectories()
+        File(layout.books, "Book.epub.hermes").apply {
+            writeText("${"a".repeat(64)}\nsync=on\n")
+        }
+
+        val items = LibraryContent.topLevel(layout, Category.Books)
+
+        assertEquals(listOf("Book.epub"), items.map { it.name })
+        assertTrue(items.single() is LibraryItem.MarkedItem)
+    }
+
+    @Test
+    fun `a sidecar with sync on and its file stays hidden`() {
+        layout.createDirectories()
+        File(layout.books, "Book.epub").writeText("book")
+        File(layout.books, "Book.epub.hermes").apply {
+            writeText("${"a".repeat(64)}\nsync=on\n")
+        }
+
+        assertEquals(
+            listOf("Book.epub"),
+            LibraryContent.topLevel(layout, Category.Books).map { it.name },
+        )
+    }
 
     @Test
     fun `top level lists plain files and one item per extracted archive`() {

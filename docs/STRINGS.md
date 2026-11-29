@@ -39,7 +39,7 @@ different signing identity.
 | Name | Value | Where it appears |
 |---|---|---|
 | `tab_home` | Home | Bottom nav label, Home icon description |
-| `tab_library` | Library | Bottom nav label, Library icon description |
+| `tab_library` | Vault | Bottom nav label, Library icon description |
 | `tab_sync` | Sync | Bottom nav label, Sync icon description |
 
 ### Content category labels (§8)
@@ -59,14 +59,14 @@ different signing identity.
 | `home_count_albums` (plurals) | 1 album / %d albums | Home counts list |
 | `home_count_documents` (plurals) | 1 document / %d documents | Home counts list |
 | `home_count_other` (plurals) | 1 other item / %d other items | Home counts list |
-| `home_recently_added` | Recently added | Home "Recently added" heading |
+| `home_recently_added` | Recently retrieved | Home recent-items heading |
 
 ### Library (§8)
 
 | Name | Value | Where it appears |
 |---|---|---|
-| `library_empty` | Nothing here yet. | Library list when a category (or browsed directory) is empty — centered horizontally and vertically so it cannot be mistaken for a list row (0.0.6) |
-| `library_back` | Back | The back arrow's `contentDescription` when browsing inside an archive (the arrow icon replaces the word on screen) |
+| `library_empty` | We gaze into that void… | Library list when a category (or browsed directory) is empty — centered horizontally and vertically so it cannot be mistaken for a list row (0.0.6) |
+| `library_up` | Up one level | The centered up arrow's `contentDescription` when browsing inside an archive |
 
 ### Opening files with external applications (§7)
 
@@ -76,7 +76,7 @@ different signing identity.
 | `open_missing_with_suggestion` | No application for this file type is installed. %1$s can open it. | Dialog body when a concrete suggestion exists (`%1$s` = app name) |
 | `open_missing_generic` | No installed application can open this file. | Generic dialog body — shown whenever no suggestion applies; opening never fails silently (§11: 26) |
 | `open_install` | Install %1$s | Dialog button with a direct Play link (`%1$s` = app name) |
-| `open_search` | Search on Google Play | Dialog button when no dedicated application is suggested |
+| `open_search` | Search the Play Store | Dialog button when no dedicated application is suggested |
 | `open_retry` | Retry | Dialog button re-resolving the intent after installation |
 | `open_cancel` | Cancel | Dialog dismiss button |
 | `open_app_moonreader` | Moon+ Reader | The suggested EPUB reader's name (§7) |
@@ -86,8 +86,8 @@ different signing identity.
 
 | Name | Value | Where it appears |
 |---|---|---|
-| `sync_state_idle` | Ready to synchronize | Sync symbol text before the first attempt, when no attempt is possible |
-| `sync_state_cooldown` | Cooling down | Sync symbol text while the persisted cooldown gates the button (page and detail popup) |
+| `sync_state_idle` | Ready | Sync symbol text before the first attempt, when no attempt is possible |
+| `sync_state_cooldown` | Chilling | Sync symbol text while the persisted cooldown gates the button (page and detail popup) |
 | `sync_state_contacting` | Contacting server… | While the manifest request waits (blue) |
 | `sync_state_receiving` | Receiving content… | While files are downloading (green animated) |
 | `sync_state_committing` | Committing… | While verified files commit / cleanup runs |
@@ -99,7 +99,7 @@ different signing identity.
 | `sync_last_attempt` | Last attempt: %1$s | Sync page, timestamp of the last attempt |
 | `sync_never_attempted` | Never synced | Sync page before any attempt |
 | `sync_cooldown` | Next attempt available in %1$s | Sync page and popup while the cooldown runs (`%1$s` = m:ss); the line never disappears (0.0.6) |
-| `sync_manual_running` | Manual synchronization running | The cooldown line's text while an attempt is in flight (0.0.6) |
+| `sync_manual_running` | Manual synchronization running. | The cooldown line's text while an attempt is in flight (0.0.6) |
 | `sync_manual_available` | Manual synchronization available. | The cooldown line's text whenever no timer runs and no attempt is in flight (0.0.6) |
 | `sync_manual` | Sync | Manual Sync button |
 | `sync_desc_idle` / `sync_desc_running` / `sync_desc_done` / `sync_desc_failed` | Synchronization: … | Sync symbol `contentDescription` (accessibility) |
@@ -110,23 +110,23 @@ different signing identity.
 |---|---|---|
 | `popup_ok` | OK | Popup confirm button |
 | `popup_sync_title` | Synchronization | Sync detail popup title |
-| `popup_wifi_title` | Server reachability | Wi-Fi detail popup title |
+| `popup_wifi_title` | Server status | Wi-Fi detail popup title |
 | `sync_detail_error` | Last error: %1$s | Sync popup error line (`%1$s` = technical detail, see below) |
 
 ### Wi-Fi indicator (§8)
 
 | Name | Value | Where it appears |
 |---|---|---|
-| `wifi_desc_neutral` | Server reachability unknown | Neutral state (before the first probe) |
+| `wifi_desc_neutral` | Server status unknown | Neutral state (before the first probe) |
 | `wifi_desc_red` | No unmetered network | Red state description |
-| `wifi_desc_amber` | Server unreachable | Amber state description |
-| `wifi_desc_green` | Server reachable | Green state description |
-| `wifi_detail_red` | No validated unmetered network. Hermes waits for one and never downloads over mobile data. | Red popup text |
-| `wifi_detail_amber` | An unmetered network is present, but api.logophilia.eu did not answer successfully (%1$s). | Amber popup text (`%1$s` = one of the reasons below) |
-| `wifi_detail_green` | api.logophilia.eu answered successfully. | Green popup text |
-| `wifi_reason_unreachable` | unreachable | Amber reason: the greeting request never completed |
-| `wifi_reason_auth` | authentication rejected | Amber reason: HTTP 401/403 |
-| `wifi_reason_server` | server error | Amber reason: any other unsuccessful greeting |
+| `wifi_desc_amber` | Server offline | Amber state description |
+| `wifi_desc_green` | Server online | Green state description |
+| `wifi_detail_red` | No unmetered network found. Hermes is frugal. | Red popup text |
+| `wifi_detail_amber` | Unmetered network available, but negative server response (%1$s). | Amber popup text (`%1$s` = one of the reasons below) |
+| `wifi_detail_green` | Successful server response. | Green popup text |
+| `wifi_reason_unreachable` | offline | Amber reason: the greeting request never completed |
+| `wifi_reason_auth` | Authentication failure | Amber reason: HTTP 401/403 |
+| `wifi_reason_server` | Server error | Amber reason: any other unsuccessful greeting |
 
 ### About popup (§8)
 
@@ -135,31 +135,43 @@ new version on a cold start (first install included).
 
 | Name | Value | Where it appears |
 |---|---|---|
-| `about_description` | A companion for the Logophilia free loot: … | Popup description (static, ends with the copyright notice) |
-| `about_version` | Version %1$s | Popup version line |
-| `about_release_notes` | Latest features of this release: … | Popup last block |
+| `about_description` | A Logophilia companion app for easy access to the free loot. … (C) 2026 by Eduard Pech. | Popup description (static, ends with the copyright notice) |
+| `about_version` | [ %1$s ] | Popup version line |
+| `about_release_notes` | Hermes now shows its latest features here after every update. | Popup last block |
 
 **Release workflow:** every release rewrites `about_release_notes` by hand
 and bumps `versionName` — the popup fires on the version change, so a
 forgotten bump means no popup (and the same reason makes some installers
 reject an unchanged build over an installed one).
 
-### Export to user storage (§13)
+### Export to user storage (§13) and storage control (§14)
 
 | Name | Value | Where it appears |
 |---|---|---|
-| `library_export` | Copy to device storage | The download glyph's `contentDescription` on every Library row |
-| `export_title` | Copy to device | Export popup title |
-| `export_running` | Copying… | Export popup state while copying |
+| `library_export` | Export | `⋮` menu item on every Library row (§13–14) |
+| `library_remove` | Remove | `⋮` menu item for a live Vault item (§14) |
+| `library_sync_on` | Retrieve | `⋮` menu item for a greyed marked-off item (§14) |
+| `library_more` | More options | `⋮` icon `contentDescription` (§14) |
+| `library_remove_title` | Remove from the vault | Confirmation dialog title (§14) |
+| `library_remove_message` | This item will be removed… download happens during the next synchronization. | Confirmation dialog body: removal + redownload warning (§14) |
+| `export_title` | Export a backup | Export popup title |
+| `export_running` | Exporting… | Export popup state while copying |
 | `export_progress` | %1$d of %2$d files | Export popup progress line (with the current file's name below) |
-| `export_done` | Copy finished | Export popup state after a successful copy |
-| `export_count_copied` | 1 file copied / %d files copied | ICU plural, export popup success block |
-| `export_count_already` | 1 file was already there / %d files were already there | ICU plural, export popup success block (idempotent re-copy) |
-| `export_error` | Copy failed: %1$s | Export popup failure block |
+| `export_done` | Export finished | Export popup state after a successful copy |
+| `export_count_copied` | 1 file exported / %d files exported | ICU plural, export popup success block |
+| `export_count_already` | 1 file already existed / %d files already existed | ICU plural, export popup success block (idempotent re-copy) |
+| `export_error` | Export failed: %1$s | Export popup failure block |
+| `export_error_destination` | Destination unavailable | Export failure detail (no folder chosen) |
+| `export_error_create` | Cannot create %1$s | Export failure detail (file/folder creation) |
+| `export_error_open` | Cannot open %1$s for writing | Export failure detail |
+| `export_error_not_folder` | %1$s is not a folder | Export failure detail (name collision) |
 
 A running export cannot be dismissed (§13: no half-copied state); the
-counts report what the copy did, including the skipped already-present
+counts report what the export did, including the skipped already-present
 files.
+
+File-format tokens (`sync=on` / `sync=off` in `.hermes` sidecars) and
+internal `IOException` messages are not UI copy and stay in code.
 
 ## What is deliberately *not* in strings.xml
 

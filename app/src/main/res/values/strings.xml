@@ -38,37 +38,49 @@
         <item quantity="one">1 other item</item>
         <item quantity="other">%d other items</item>
     </plurals>
-    <string name="home_recently_added">Recently added</string>
+    <string name="home_recently_added">Recently retrieved</string>
 
     <!-- Library (§8) -->
-    <string name="library_empty">Nothing here yet.</string>
-    <string name="library_back">Back</string>
+    <string name="library_empty">We gaze into that void, hearts bared to its depths, and in our longing stare ... nothing shifts.</string>
+    <string name="library_up">Up one level</string>
 
-    <!-- Export to user storage (§13): the download glyph on every Library
-         row. Copying asks the user for the destination folder every time;
-         it is idempotent (existing files are skipped) and cannot be
-         cancelled — the popup shows progress until it finishes. -->
-    <string name="library_export">Copy to device storage</string>
-    <string name="export_title">Copy to device</string>
-    <string name="export_running">Copying…</string>
+    <!-- Export to user storage (§13): the Export action in each Library
+         row's ⋮ menu. Exporting asks the user for the destination folder
+         every time; it is idempotent (existing files are skipped) and
+         cannot be cancelled — the popup shows progress until it finishes. -->
+    <string name="library_export">Export</string>
+    <string name="library_remove">Remove</string>
+    <string name="library_sync_on">Retrieve</string>
+    <string name="library_more">More options</string>
+    <string name="library_remove_title">Remove from the vault</string>
+    <string name="library_remove_message">This item will be removed from the vault to free up storage space. When you decide to retrieve it again, the download happens during the next synchronization.</string>
+    <string name="export_title">Export a backup</string>
+    <string name="export_running">Exporting…</string>
     <string name="export_progress">%1$d of %2$d files</string>
-    <string name="export_done">Copy finished</string>
+    <string name="export_done">Export finished</string>
     <plurals name="export_count_copied">
-        <item quantity="one">1 file copied</item>
-        <item quantity="other">%d files copied</item>
+        <item quantity="one">1 file exported</item>
+        <item quantity="other">%d files exported</item>
     </plurals>
     <plurals name="export_count_already">
-        <item quantity="one">1 file was already there</item>
-        <item quantity="other">%d files were already there</item>
+        <item quantity="one">1 file already existed</item>
+        <item quantity="other">%d files already existed</item>
     </plurals>
-    <string name="export_error">Copy failed: %1$s</string>
+    <string name="export_error">Export failed: %1$s</string>
+    <!-- Export failure detail (§13): %1$s names the file or folder the
+         system storage provider refused. Technical messages from the
+         engine/API remain deliberately outside strings.xml. -->
+    <string name="export_error_destination">Destination unavailable</string>
+    <string name="export_error_create">Cannot create %1$s</string>
+    <string name="export_error_open">Cannot open %1$s for writing</string>
+    <string name="export_error_not_folder">%1$s is not a folder</string>
 
     <!-- Opening files with external applications (§7) -->
     <string name="open_missing_title">No app can open this</string>
     <string name="open_missing_with_suggestion">No application for this file type is installed. %1$s can open it.</string>
     <string name="open_missing_generic">No installed application can open this file.</string>
     <string name="open_install">Install %1$s</string>
-    <string name="open_search">Search on Google Play</string>
+    <string name="open_search">Search the Play Store</string>
     <string name="open_retry">Retry</string>
     <string name="open_cancel">Cancel</string>
     <string name="open_app_moonreader">Moon+ Reader</string>
@@ -99,7 +111,7 @@
     <string name="sync_cooldown">Next attempt available in %1$s</string>
     <!-- The cooldown line's constant texts (0.0.6): while an attempt runs,
          while a timer runs, and whenever neither is the case. -->
-    <string name="sync_manual_running">Manual synchronization running</string>
+    <string name="sync_manual_running">Manual synchronization running.</string>
     <string name="sync_manual_available">Manual synchronization available.</string>
     <string name="sync_manual">Sync</string>
     <string name="sync_desc_idle">Synchronization: idle</string>
@@ -120,10 +132,10 @@
     <string name="wifi_desc_green">Server online</string>
     <string name="wifi_detail_red">No unmetered network found. Hermes is frugal.</string>
     <string name="wifi_detail_amber">Unmetered network available, but negative server response (%1$s).</string>
-    <string name="wifi_detail_green">Succecssful server response.</string>
+    <string name="wifi_detail_green">Successful server response.</string>
     <string name="wifi_reason_unreachable">offline</string>
-    <string name="wifi_reason_auth">authentication failure</string>
-    <string name="wifi_reason_server">server error</string>
+    <string name="wifi_reason_auth">Authentication failure</string>
+    <string name="wifi_reason_server">Server error</string>
 
     <!-- About popup (§8): opened by tapping the logophilia logo on Home, and
          automatically once per new version on a cold start — first installs

@@ -3,6 +3,7 @@ package eu.logophilia.hermes.ui
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import eu.logophilia.hermes.R
 import java.io.File
 import java.io.IOException
 
@@ -31,6 +32,8 @@ object Exporter {
     fun plan(item: LibraryItem): List<PlannedFile> = when (item) {
         is LibraryItem.FileItem -> listOf(PlannedFile(item.file, listOf(item.name)))
         is LibraryItem.FolderItem -> planFolder(item.directory, listOf(item.name))
+        // §14: a marked-off item has no content to export.
+        is LibraryItem.MarkedItem -> emptyList()
     }
 
     private fun planFolder(directory: File, prefix: List<String>): List<PlannedFile> =
@@ -62,14 +65,14 @@ object Exporter {
         onProgress: (Progress) -> Unit,
     ): Outcome {
         val root = DocumentFile.fromTreeUri(context, treeUri)
-            ?: return Outcome.Failure("destination unavailable")
+            ?: return Outcome.Failure(context.getString(R.string.export_error_destination))
         var copied = 0
         var alreadyThere = 0
         try {
             plan.forEachIndexed { index, planned ->
                 onProgress(Progress(done = index, total = plan.size, current = planned.source.name))
                 val parent = planned.relativePath.dropLast(1).fold(root) { dir, name ->
-                    findOrCreateDirectory(dir, name)
+                    findOrCreateDirectory(dir, name, context)
                 }
                 val name = planned.relativePath.last()
                 if (parent.findFile(name) != null) {
@@ -78,13 +81,13 @@ object Exporter {
                     val document = parent.createFile(
                         OpenWith.mimeType(planned.source.name),
                         name,
-                    ) ?: throw IOException("cannot create $name")
+                    ) ?: throw IOException(context.getString(R.string.export_error_create, name))
                     planned.source.inputStream().use { input ->
                         document.uri.let { uri ->
                             context.contentResolver.openOutputStream(uri)
                         }?.use { output ->
                             input.copyTo(output)
-                        } ?: throw IOException("cannot open $name for writing")
+                        } ?: throw IOException(context.getString(R.string.export_error_open, name))
                     }
                     copied++
                 }
@@ -95,9 +98,17 @@ object Exporter {
         return Outcome.Success(copied = copied, alreadyThere = alreadyThere)
     }
 
-    private fun findOrCreateDirectory(parent: DocumentFile, name: String): DocumentFile =
+    private fun findOrCreateDirectory(
+        parent: DocumentFile,
+        name: String,
+        context: Context,
+    ): DocumentFile =
         parent.findFile(name)?.let { found ->
-            if (found.isDirectory) found else throw IOException("$name is not a folder")
+            if (found.isDirectory) {
+                found
+            } else {
+                throw IOException(context.getString(R.string.export_error_not_folder, name))
+            }
         } ?: parent.createDirectory(name)
-            ?: throw IOException("cannot create folder $name")
+            ?: throw IOException(context.getString(R.string.export_error_create, name))
 }

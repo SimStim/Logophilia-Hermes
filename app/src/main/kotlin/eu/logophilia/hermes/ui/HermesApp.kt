@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -23,12 +24,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -55,7 +60,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 import eu.logophilia.hermes.BuildConfig
 import eu.logophilia.hermes.R
 import eu.logophilia.hermes.api.GreetingResult
@@ -170,6 +177,10 @@ fun HermesApp(
     // (or a first install) shows it automatically, once. rememberSaveable:
     // the popup survives a rotation while it is open.
     var showAboutPopup by rememberSaveable { mutableStateOf(showAboutPopupOnStart) }
+    // §14: the item awaiting the Remove confirmation, and a counter that
+    // makes the Library re-read after a flag flip or a deletion.
+    var pendingRemove by remember { mutableStateOf<LibraryItem?>(null) }
+    var refreshToken by remember { mutableLongStateOf(0L) }
     val context = LocalContext.current
     val opener = remember { FileOpener(context) }
     val scope = rememberCoroutineScope()
@@ -295,6 +306,14 @@ fun HermesApp(
                     pendingExport = item
                     exportLauncher.launch(null)
                 },
+                onRemove = { item -> pendingRemove = item },
+                onSyncOn = { item ->
+                    // Flip only — the next sync redownloads, so a hasty
+                    // on/off/on never starts an immediate transfer (§14).
+                    VaultControl.syncOn(item)
+                    refreshToken++
+                },
+                refresh = refreshToken,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
@@ -430,6 +449,34 @@ fun HermesApp(
                     TextButton(onClick = { exportState = null }) {
                         Text(stringResource(R.string.popup_ok))
                     }
+                }
+            },
+        )
+    }
+    pendingRemove?.let { item ->
+        // §14: the one destructive-looking action — explicit OK/Cancel.
+        // On OK the flag is written first, then content deleted; Cancel
+        // changes nothing in the vault or the sidecar.
+        AlertDialog(
+            onDismissRequest = { pendingRemove = null },
+            title = { Text(stringResource(R.string.library_remove_title)) },
+            text = { Text(stringResource(R.string.library_remove_message)) },
+            dismissButton = {
+                TextButton(onClick = { pendingRemove = null }) {
+                    Text(stringResource(R.string.open_cancel))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    VaultControl.markOff(
+                        contentLayout,
+                        Category.valueOf(libraryCategory),
+                        item,
+                    )
+                    pendingRemove = null
+                    refreshToken++ // the greyed row replaces the live one
+                }) {
+                    Text(stringResource(R.string.popup_ok))
                 }
             },
         )
@@ -804,11 +851,17 @@ private fun LibraryScreen(
     onBrowse: (LibraryItem.FolderItem?) -> Unit,
     onOpenFile: (File) -> Unit,
     onExport: (LibraryItem) -> Unit,
+    onRemove: (LibraryItem) -> Unit,
+    onSyncOn: (LibraryItem.MarkedItem) -> Unit,
+    refresh: Long,
     modifier: Modifier = Modifier,
 ) {
     // §8: the browsed directory — an extracted archive at the top level, or a
     // subdirectory inside one — is hoisted to the app shell, so Home's
     // recently-added items can open the Library one level deep.
+    // §8/§14: one menu at a time, hoisted so tapping another row's ⋮
+    // switches menus in one tap instead of dismissing then reopening.
+    var openMenu by remember { mutableStateOf<String?>(null) }
     Column(modifier = modifier.padding(16.dp)) {
         // Chips centered like on the Home page, with the same 4 dp compact
         // spacing between them (§8). Every tap returns to the chosen category's
@@ -838,6 +891,7 @@ private fun LibraryScreen(
             selected,
             browse,
             status,
+            refresh, // §14: re-read after a flag flip or a removal
         ) {
             value = withContext(Dispatchers.IO) {
                 val inside = browse?.directory
@@ -849,30 +903,25 @@ private fun LibraryScreen(
             }
         }
         if (browse != null) {
-            // The back affordance: an arrow whose 48 dp glyph box is the tap
-            // target — a navigation control, not a list row (Material sizes
-            // controls to their glyphs; only list rows tap across the whole
-            // width). A full-width row would catch mis-taps meant for the
-            // first list item and navigate back by accident. The glyph still
-            // forms one column with the export glyphs below. It pops exactly
-            // one level (§8 Library); the active category chip above returns
-            // to the top level from any depth in one tap.
+            // The up affordance: a 24 dp arrow in a 48 dp IconButton (the
+            // minimum touch target), centered on its own row (§8, §14).
+            // It pops exactly one level; the active category chip above
+            // returns to the top level from any depth in one tap.
             val current = browse
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    painterResource(R.drawable.ic_back),
-                    contentDescription = stringResource(R.string.library_back),
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clickable {
-                            if (current != null) {
-                                onBrowse(LibraryContent.parent(current, contentLayout, selected))
-                            }
-                        },
-                )
+                IconButton(onClick = {
+                    onBrowse(LibraryContent.parent(current, contentLayout, selected))
+                }) {
+                    Icon(
+                        painterResource(R.drawable.ic_up),
+                        contentDescription = stringResource(R.string.library_up),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
         }
         when (val items = listing) {
@@ -896,37 +945,142 @@ private fun LibraryScreen(
                 }
             } else {
                 LazyColumn {
-                    items(items) { item ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            // §13: the download glyph — copies the file, or a
-                            // folder with its whole structure, into the
-                            // user-chosen destination. Same glyph column as
-                            // the back arrow above.
-                            Icon(
-                                painterResource(R.drawable.ic_download),
-                                contentDescription = stringResource(R.string.library_export),
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clickable { onExport(item) },
-                            )
-                            Text(
-                                text = item.name,
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable {
-                                        when (item) {
-                                            is LibraryItem.FolderItem -> onBrowse(item)
-                                            is LibraryItem.FileItem -> onOpenFile(item.file)
-                                        }
-                                    }
-                                    .padding(vertical = 12.dp),
-                            )
+                    itemsIndexed(items) { index, item ->
+                        LibraryRow(
+                            item = item,
+                            canMark = browse == null, // only manifest items can be marked off
+                            busy = status.running,
+                            // Mild tonal alternation keeps each ⋮ tied to its
+                            // row when names are short; theme handles light
+                            // and dark automatically (Material surface roles).
+                            shade = index % 2 == 1,
+                            menuExpanded = openMenu == item.name,
+                            onMenuToggle = {
+                                openMenu = if (openMenu == item.name) null else item.name
+                            },
+                            onMenuDismiss = {
+                                if (openMenu == item.name) openMenu = null
+                            },
+                            onBrowse = onBrowse,
+                            onOpenFile = onOpenFile,
+                            onExport = onExport,
+                            onRemove = onRemove,
+                            onSyncOn = onSyncOn,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One Vault row (§8, §13, §14): the name and a ⋮ menu — Export everywhere
+ * (including inside extracted albums, where a single track can be saved),
+ * plus Remove / Sync on for top-level manifest items. Marked-off items
+ * are greyed with Material's 38% disabled-content alpha: they are still
+ * officially in the vault, just not stored locally.
+ */
+@Composable
+private fun LibraryRow(
+    item: LibraryItem,
+    canMark: Boolean,
+    busy: Boolean,
+    shade: Boolean,
+    menuExpanded: Boolean,
+    onMenuToggle: () -> Unit,
+    onMenuDismiss: () -> Unit,
+    onBrowse: (LibraryItem.FolderItem) -> Unit,
+    onOpenFile: (File) -> Unit,
+    onExport: (LibraryItem) -> Unit,
+    onRemove: (LibraryItem) -> Unit,
+    onSyncOn: (LibraryItem.MarkedItem) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (shade) {
+                    Modifier.background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        Text(
+            text = item.name,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (item is LibraryItem.MarkedItem) {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            } else {
+                Color.Unspecified
+            },
+            modifier = Modifier
+                .weight(1f)
+                .then(
+                    if (item is LibraryItem.MarkedItem) Modifier
+                    else Modifier.clickable(enabled = !busy) {
+                        when (item) {
+                            is LibraryItem.FolderItem -> onBrowse(item)
+                            is LibraryItem.FileItem -> onOpenFile(item.file)
+                            else -> {}
                         }
                     }
+                )
+                .padding(vertical = 12.dp),
+        )
+        // The Box anchors the popup to this icon (the right edge), not to
+        // the whole row's left edge. focusable=false makes the popup
+        // non-modal: a tap on another ⋮ goes straight through and switches
+        // menus in one tap (state is hoisted in LibraryScreen).
+        Box {
+            IconButton(onClick = onMenuToggle, enabled = !busy) {
+                Icon(
+                    painterResource(R.drawable.ic_more),
+                    contentDescription = stringResource(R.string.library_more),
+                )
+            }
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = onMenuDismiss,
+                // Opens immediately to the LEFT of the ⋮ column so the
+                // icons of the rows below stay reachable — one tap
+                // switches menus instead of hitting this one.
+                offset = DpOffset((-140).dp, 0.dp),
+                properties = PopupProperties(focusable = false),
+            ) {
+                when {
+                    item is LibraryItem.MarkedItem -> DropdownMenuItem(
+                        text = { Text(stringResource(R.string.library_sync_on)) },
+                        onClick = {
+                            onMenuDismiss()
+                            onSyncOn(item)
+                        },
+                    )
+                    canMark -> {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.library_export)) },
+                            onClick = {
+                                onMenuDismiss()
+                                onExport(item)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.library_remove)) },
+                            onClick = {
+                                onMenuDismiss()
+                                onRemove(item)
+                            },
+                        )
+                    }
+                    else -> DropdownMenuItem( // browsed row: no manifest item to remove
+                        text = { Text(stringResource(R.string.library_export)) },
+                        onClick = {
+                            onMenuDismiss()
+                            onExport(item)
+                        },
+                    )
                 }
             }
         }

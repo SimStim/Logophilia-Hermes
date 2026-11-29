@@ -99,11 +99,18 @@ class ContentLayout(private val root: File) {
         temp.mkdirs()
     }
 
-    /** The `<name>.hash` sidecar of a plain file, in the same directory (§5 Phase B). */
+    /** The `<name>.hermes` sidecar of a plain file, in the same directory (§5 Phase B). */
     fun sidecarOf(file: File): File = File(file.parentFile, file.name + SIDECAR_SUFFIX)
 
+    /** The pre-upgrade `<name>.hash` sidecar, read until migration converts it. */
+    fun legacySidecarOf(file: File): File = File(file.parentFile, file.name + LEGACY_SIDECAR_SUFFIX)
+
     companion object {
-        const val SIDECAR_SUFFIX = ".hash"
+        /** The new structured sidecar: hash line + `sync=on|off` line (§14). */
+        const val SIDECAR_SUFFIX = ".hermes"
+
+        /** Legacy hash-only sidecars and ZIP markers (§6, transition only). */
+        const val LEGACY_SIDECAR_SUFFIX = ".hash"
         const val TEMP_DIRECTORY_NAME = "Temp"
         const val TEMP_DOWNLOADS = "downloads"
         const val TEMP_EXTRACT = "extract"

@@ -119,7 +119,7 @@ class SyncLiveTest {
             }
             assertTrue("missing $file", file.isFile)
             assertEquals(entry.size, file.length())
-            assertEquals(entry.sha256, layout.sidecarOf(file).readText())
+            assertEquals(entry.sha256, Sidecar.read(layout.sidecarOf(file))!!.hash)
         }
         // Temp was discarded (§5 Phase E 4):
         assertTrue(layout.temp.listFiles().isNullOrEmpty())
