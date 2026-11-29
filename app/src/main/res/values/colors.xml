@@ -2,5 +2,5 @@
 <resources>
     <!-- Launcher icon background: white, so the black-on-transparent light
          logo (art/logo-light.png) reads on any home screen. -->
-    <color name="ic_launcher_background">#FFFFFF</color>
+    <color name="ic_launcher_background">#000000</color>
 </resources>

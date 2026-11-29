@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher foreground: the light logo inset into the adaptive-icon safe
-     zone. A dedicated drawable is used (not the theme-switching pair) so the
-     launcher icon is deterministic. -->
+<!-- Launcher foreground: the dark (Rich Gold) logo inset into the
+     adaptive-icon safe zone, over the black icon background — gold on
+     black reads best on any wallpaper (v2.2, user-chosen). A dedicated
+     drawable is used (not the theme-switching pair) so the launcher icon
+     is deterministic. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@drawable/app_logo_light"
+    android:drawable="@drawable/app_logo_dark"
     android:insetBottom="25%"
     android:insetLeft="25%"
     android:insetRight="25%"

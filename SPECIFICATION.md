@@ -1,7 +1,16 @@
 # Logophilia Hermes — Specification
 
-**Version 2.0 — 2026-11-28.** Supersedes `design outline.md`, which is kept for
-reference only and will be abandoned. v2.0 folds in the About merge: the
+**Version 2.2 — 2026-11-28.** Supersedes `design outline.md`, which is kept for
+reference only and will be abandoned. v2.2 regenerates the brand mark: the
+logo is now the Greek wordmark in the app's own EB Garamond Medium as two
+centered lines, shipped as VectorDrawables (light/dark ink) — resolution-
+independent, launcher included (§ Visual identity). v2.1 adds §13, export to user storage:
+a download glyph on every Library row copies the item — a folder with its
+whole structure, or a single file — into a destination the system folder
+picker asks for on every copy; bookkeeping is never copied and copies are
+idempotent. It also folds in the behavior change the export implies: a tap
+on a recently-added item opens the vault at the item's location instead of
+launching an external application (§8). v2.0 folds in the About merge: the
 About page is gone — its content became the info popup ("What's new"),
 opened by tapping the logophilia logo on Home and shown automatically once
 per new version on a cold start, first installs included (§8). v1.9 folds in the 0.0.6 housekeeping
@@ -464,6 +473,12 @@ or was first downloaded. Consequences, accepted: on a fresh install
 everything is recent; content is excluded from backups (§2) so restores
 cannot fake recency. No added dates are stored anywhere.
 
+Tapping a recently-added item opens the vault at the item's location (§13
+gave the vault the one-stop surface for everything a file needs): a recent
+archive is browsed one level into it, a recent file lands at its category's
+top level — where the file is listed. Recently-added items never launch an
+external application themselves; the vault's filename tap does.
+
 ### Library
 
 Browse locally synchronized content by category: Books, Music, Documents,
@@ -512,11 +527,22 @@ navigation therefore has three destinations: Home, Library, Sync.
 
 ### Visual identity
 
-Use the actual Logophilia logo, bundled in the APK from `art/`:
-`logo-light.png` (black on transparent) for light mode, `logo-dark.png`
-(white on transparent) for dark mode. The app always follows the system
-theme; the matching logo variant is used automatically. No logo is fetched
-from the website at runtime.
+The logo is the Greek wordmark "λογο" / "φιλία" on two lines, set in the
+app's own **EB Garamond Medium** — upright, centered horizontally and
+vertically (v2.2). It ships as two **VectorDrawables** in the user-selected
+"Prince revival" palette (v2.2): `app_logo_light.xml` wears Pantone
+**PMS 265 purple** (`#9063cd`, the Purple Rain purple — 4.33:1 on white)
+for light mode, `app_logo_dark.xml` wears **Rich Gold** (`#c8b273`, 8.22:1
+on the dark surface) for dark mode. Generated from the font itself
+(HarfBuzz shaping, fontTools outlines — the generator lives in
+`art/gen_logo.py`; the full EB Garamond variable font with Greek coverage,
+OFL, is needed to regenerate: the bundled copy is the latin subset).
+Resolution-independent on every density; the launcher's adaptive icon
+insets the light variant, so the launcher picks the vector up
+automatically. The historical raster logos from the website remain in
+`art/` for reference. The app always follows the system theme; the
+matching variant is used automatically. No logo is fetched from the
+website at runtime.
 
 Typography: the app bundles **EB Garamond** (body) and **Comfortaa**
 (headings and the label tier — buttons, chips, navigation labels) as
@@ -677,6 +703,44 @@ successful sync (§5).
    complete source code, Gradle build configuration, manifest and resources,
    FileProvider configuration, build instructions, reproducible debug APK,
    release-build configuration, and a concise README (exists).
+
+## 13. Export to user storage
+
+Vault content is private to the app (§6) — bundled playlists cannot resolve
+from inside the vault (their relative paths are meaningless to an external
+player receiving only the playlist file), and a user may want an EPUB to
+outlive the app. Export copies content out to where the user chooses.
+
+The affordance is a download glyph on every Library row — top-level items,
+folders and files at any depth — between the category chips and the file
+name. The glyph column aligns with the Back arrow's glyph when browsing.
+Tapping the file name keeps its existing behavior (§7: open with handlers).
+
+- **Destination:** the system folder picker (`ACTION_OPEN_DOCUMENT_TREE`)
+  asks on every copy; nothing is remembered and no permission is held
+  between copies (§2: no preferences). On Android 13+ the picker itself
+  blocks whole top-level locations such as the Download root — the user
+  picks a concrete folder, which the picker's own dialog confirms with a
+  one-time access grant for the copy.
+- **A folder item copies whole:** the destination receives a folder named
+  after the item, with the nested structure exactly as the Library lists
+  it — relative paths preserved, so bundled playlists resolve in user
+  land.
+- **A file item copies as that file** into the chosen destination.
+- **Bookkeeping never leaves the vault:** the copy plan derives from the
+  same rules the listing uses (§6, §11: 24) — `.hash` sidecars and ZIP
+  markers are not copied; what the Library shows is what arrives.
+- **Idempotent like the sync (§5):** a file that already exists at the
+  destination is skipped and reported; an interrupted copy completes on
+  the next tap to the same destination.
+- **Progress, no cancel:** the popup shows the file count and the current
+  file while copying and cannot be dismissed until it finishes — there is
+  no half-copied state the user could abandon, and the app never deletes
+  anything in user storage. Failures (disk full, provider errors) surface
+  like the sync failure detail. Large archives (hundreds of MB) make the
+  visible progress essential.
+- No special case for the self-update package: a top-level `.apk` is a
+  plain file like any other.
 
 Do not use mock API responses in the finished application. Do not leave TODO
 placeholders for essential functionality. Do not silently omit error

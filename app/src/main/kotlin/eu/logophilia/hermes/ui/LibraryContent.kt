@@ -100,7 +100,7 @@ object LibraryContent {
         return null
     }
 
-    private fun isInternalMetadata(file: File): Boolean {
+    internal fun isInternalMetadata(file: File): Boolean {
         if (!file.isFile) return false // a browsable directory is never metadata
         if (!file.name.endsWith(ContentLayout.SIDECAR_SUFFIX)) return false
         if (markerPattern.matches(file.name)) return true // ZIP marker

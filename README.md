@@ -175,3 +175,29 @@ which supersedes [design outline.md](design%20outline.md)).
   per new version on a cold start, first installs included (version marker in
   `hermes_about` SharedPreferences). Dialog bodies stay at the Material
   default (`bodyMedium`); every dialog in the app renders the same.
+- **Export to user storage (spec §13).** A download glyph on every Library
+  row (folders and files, any depth; glyph column aligned with the Back
+  arrow) copies the item out: the system folder picker asks for the
+  destination on every copy (nothing remembered, no permissions held), a
+  folder copies with its whole nested structure so bundled playlists resolve
+  in user land, bookkeeping (`.hash` sidecars, ZIP markers) never leaves the
+  vault, and copies are idempotent — already-present files are skipped and
+  reported. The progress popup cannot be dismissed while copying (no
+  half-copied state; the app never deletes in user storage). Recently-added
+  items on Home now open the vault at the item's location instead of
+  launching an external application, so everything a file needs happens in
+  one place. Verified on the emulator: 16-file album export to a picked
+  folder with structure intact, playlist paths resolvable, re-tap reported
+  "0 files copied / 16 files were already there"; Android 13+'s own picker
+  blocks the Download root (system policy, not a bug).
+- **Vector logo (spec v2.2).** The brand mark was regenerated as the Greek
+  wordmark in the app's own EB Garamond Medium — "λογο" / "φιλία" on two
+  centered lines — shipped as light/dark **VectorDrawables** instead of the
+  256 px PNGs: resolution-independent on every density (the old PNG was
+  already being upscaled ~1.2× on the emulator), and the launcher's
+  adaptive icon picks the vector up automatically (its foreground insets
+  the same resource). Palette, user-chosen "Prince revival": Purple Rain
+  purple (Pantone PMS 265, `#9063cd`, 4.33:1) in light mode, Rich Gold
+  (`#c8b273`, 8.22:1) in dark mode. Generator: `art/gen_logo.py` (HarfBuzz
+  shaping + fontTools outlines from the full EB Garamond variable font,
+  OFL); the historical rasters stay in `art/` for reference.

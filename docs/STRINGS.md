@@ -144,6 +144,23 @@ and bumps `versionName` — the popup fires on the version change, so a
 forgotten bump means no popup (and the same reason makes some installers
 reject an unchanged build over an installed one).
 
+### Export to user storage (§13)
+
+| Name | Value | Where it appears |
+|---|---|---|
+| `library_export` | Copy to device storage | The download glyph's `contentDescription` on every Library row |
+| `export_title` | Copy to device | Export popup title |
+| `export_running` | Copying… | Export popup state while copying |
+| `export_progress` | %1$d of %2$d files | Export popup progress line (with the current file's name below) |
+| `export_done` | Copy finished | Export popup state after a successful copy |
+| `export_count_copied` | 1 file copied / %d files copied | ICU plural, export popup success block |
+| `export_count_already` | 1 file was already there / %d files were already there | ICU plural, export popup success block (idempotent re-copy) |
+| `export_error` | Copy failed: %1$s | Export popup failure block |
+
+A running export cannot be dismissed (§13: no half-copied state); the
+counts report what the copy did, including the skipped already-present
+files.
+
 ## What is deliberately *not* in strings.xml
 
 - **Engine and API diagnostics** (`SyncEngine`, `LogophiliaApi`, `ZipExtractor`

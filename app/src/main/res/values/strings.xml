@@ -44,6 +44,25 @@
     <string name="library_empty">Nothing here yet.</string>
     <string name="library_back">Back</string>
 
+    <!-- Export to user storage (§13): the download glyph on every Library
+         row. Copying asks the user for the destination folder every time;
+         it is idempotent (existing files are skipped) and cannot be
+         cancelled — the popup shows progress until it finishes. -->
+    <string name="library_export">Copy to device storage</string>
+    <string name="export_title">Copy to device</string>
+    <string name="export_running">Copying…</string>
+    <string name="export_progress">%1$d of %2$d files</string>
+    <string name="export_done">Copy finished</string>
+    <plurals name="export_count_copied">
+        <item quantity="one">1 file copied</item>
+        <item quantity="other">%d files copied</item>
+    </plurals>
+    <plurals name="export_count_already">
+        <item quantity="one">1 file was already there</item>
+        <item quantity="other">%d files were already there</item>
+    </plurals>
+    <string name="export_error">Copy failed: %1$s</string>
+
     <!-- Opening files with external applications (§7) -->
     <string name="open_missing_title">No app can open this</string>
     <string name="open_missing_with_suggestion">No application for this file type is installed. %1$s can open it.</string>

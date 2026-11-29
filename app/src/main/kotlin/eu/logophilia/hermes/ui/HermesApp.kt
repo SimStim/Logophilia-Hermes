@@ -69,6 +69,8 @@ import eu.logophilia.hermes.sync.WifiIndicator
 import eu.logophilia.hermes.ui.theme.IndicatorAmber
 import eu.logophilia.hermes.ui.theme.IndicatorBlue
 import eu.logophilia.hermes.ui.theme.IndicatorGreen
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -172,6 +174,47 @@ fun HermesApp(
     val opener = remember { FileOpener(context) }
     val scope = rememberCoroutineScope()
     var pendingMissing by remember { mutableStateOf<MissingOpen?>(null) }
+    // §13: the item whose download glyph was tapped, held while the system
+    // folder picker is on screen; the chosen tree drives the copy.
+    var pendingExport by remember { mutableStateOf<LibraryItem?>(null) }
+    var exportState by remember { mutableStateOf<ExportState?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        val item = pendingExport
+        pendingExport = null
+        if (item != null && uri != null) {
+            exportState = ExportState.Running(done = 0, total = 0, current = "")
+            scope.launch {
+                val outcome = withContext(Dispatchers.IO) {
+                    // The plan is a vault walk, so it happens off the main
+                    // thread like every other vault read.
+                    val plan = Exporter.plan(item)
+                    exportState = ExportState.Running(
+                        done = 0,
+                        total = plan.size,
+                        current = plan.firstOrNull()?.source?.name ?: "",
+                    )
+                    Exporter.execute(
+                        context = context,
+                        treeUri = uri,
+                        plan = plan,
+                    ) { progress ->
+                        exportState = ExportState.Running(
+                            done = progress.done,
+                            total = progress.total,
+                            current = progress.current,
+                        )
+                    }
+                }
+                exportState = when (outcome) {
+                    is Exporter.Outcome.Success ->
+                        ExportState.Done(outcome.copied, outcome.alreadyThere)
+                    is Exporter.Outcome.Failure -> ExportState.Failed(outcome.message)
+                }
+            }
+        }
+    }
 
     fun open(file: File) {
         scope.launch {
@@ -227,17 +270,14 @@ fun HermesApp(
                     current = Section.Library
                 },
                 onOpenRecent = { category, item ->
-                    // §8 Home: a recent file opens in an external application
-                    // (§7); a recent archive opens the Library browsed one
-                    // level into it.
-                    when (item) {
-                        is LibraryItem.FileItem -> open(item.file)
-                        is LibraryItem.FolderItem -> {
-                            libraryCategory = category.name
-                            libraryBrowse = item
-                            current = Section.Library
-                        }
-                    }
+                    // §13: tapping a recently-added item opens the VAULT at
+                    // the item's location — the one place everything can be
+                    // done with it (open with handlers §7, export §13). A
+                    // recent archive browses one level in; a recent file
+                    // lands at its category's top level, where it is listed.
+                    selectCategory(category)
+                    if (item is LibraryItem.FolderItem) libraryBrowse = item
+                    current = Section.Library
                 },
                 modifier = Modifier
                     .fillMaxSize()
@@ -251,6 +291,10 @@ fun HermesApp(
                 onSelect = selectCategory,
                 onBrowse = { libraryBrowse = it },
                 onOpenFile = { file -> open(file) },
+                onExport = { item ->
+                    pendingExport = item
+                    exportLauncher.launch(null)
+                },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
@@ -344,6 +388,52 @@ fun HermesApp(
             },
         )
     }
+    exportState?.let { state ->
+        // §13: the export popup — progress while copying (not dismissable,
+        // so no half-copied state is left behind by an accidental tap), the
+        // idempotent counts when finished, the failure like the sync detail.
+        AlertDialog(
+            onDismissRequest = {
+                if (state !is ExportState.Running) exportState = null
+            },
+            title = { Text(stringResource(R.string.export_title)) },
+            text = {
+                when (state) {
+                    is ExportState.Running -> Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(stringResource(R.string.export_running))
+                        Text(
+                            stringResource(
+                                R.string.export_progress,
+                                state.done,
+                                state.total,
+                            ),
+                        )
+                        if (state.current.isNotEmpty()) Text(state.current)
+                    }
+                    is ExportState.Done -> Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(stringResource(R.string.export_done))
+                        Text(quantityString(R.plurals.export_count_copied, state.copied))
+                        Text(
+                            quantityString(R.plurals.export_count_already, state.alreadyThere),
+                        )
+                    }
+                    is ExportState.Failed ->
+                        Text(stringResource(R.string.export_error, state.message))
+                }
+            },
+            confirmButton = {
+                if (state !is ExportState.Running) {
+                    TextButton(onClick = { exportState = null }) {
+                        Text(stringResource(R.string.popup_ok))
+                    }
+                }
+            },
+        )
+    }
     pendingMissing?.let { missing ->
         MissingHandlerDialog(
             missing = missing,
@@ -357,6 +447,18 @@ fun HermesApp(
 
 /** A file whose open attempt found no installed application (§7). */
 private data class MissingOpen(val file: File, val outcome: OpenOutcome.MissingHandler)
+
+/**
+ * The §13 export popup's states: the running copy (progress, not
+ * dismissable — §13 leaves no half-copied decisions to the user), the
+ * finished copy (idempotent counts), or a failure (shown like the sync
+ * failure detail).
+ */
+private sealed interface ExportState {
+    data class Running(val done: Int, val total: Int, val current: String) : ExportState
+    data class Done(val copied: Int, val alreadyThere: Int) : ExportState
+    data class Failed(val message: String) : ExportState
+}
 
 /**
  * §7 Missing-handler handling: a concise installation suggestion, a direct
@@ -701,6 +803,7 @@ private fun LibraryScreen(
     onSelect: (Category) -> Unit,
     onBrowse: (LibraryItem.FolderItem?) -> Unit,
     onOpenFile: (File) -> Unit,
+    onExport: (LibraryItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // §8: the browsed directory — an extracted archive at the top level, or a
@@ -746,27 +849,29 @@ private fun LibraryScreen(
             }
         }
         if (browse != null) {
-            // The back affordance: an arrow, left-justified with the list, on
-            // a full-width row so the tap target is generous — 24 dp icon +
-            // 2 × 12 dp padding = the 48 dp minimum touch target (§8). It pops
-            // exactly one level (§8 Library); tapping the active category chip
-            // above returns to the top level from any depth in one tap.
+            // The back affordance: an arrow whose 48 dp glyph box is the tap
+            // target — a navigation control, not a list row (Material sizes
+            // controls to their glyphs; only list rows tap across the whole
+            // width). A full-width row would catch mis-taps meant for the
+            // first list item and navigate back by accident. The glyph still
+            // forms one column with the export glyphs below. It pops exactly
+            // one level (§8 Library); the active category chip above returns
+            // to the top level from any depth in one tap.
             val current = browse
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        if (current != null) {
-                            onBrowse(LibraryContent.parent(current, contentLayout, selected))
-                        }
-                    }
-                    .padding(vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     painterResource(R.drawable.ic_back),
                     contentDescription = stringResource(R.string.library_back),
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable {
+                            if (current != null) {
+                                onBrowse(LibraryContent.parent(current, contentLayout, selected))
+                            }
+                        },
                 )
             }
         }
@@ -792,19 +897,35 @@ private fun LibraryScreen(
             } else {
                 LazyColumn {
                     items(items) { item ->
-                        Text(
-                            text = item.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    when (item) {
-                                        is LibraryItem.FolderItem -> onBrowse(item)
-                                        is LibraryItem.FileItem -> onOpenFile(item.file)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            // §13: the download glyph — copies the file, or a
+                            // folder with its whole structure, into the
+                            // user-chosen destination. Same glyph column as
+                            // the back arrow above.
+                            Icon(
+                                painterResource(R.drawable.ic_download),
+                                contentDescription = stringResource(R.string.library_export),
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clickable { onExport(item) },
+                            )
+                            Text(
+                                text = item.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        when (item) {
+                                            is LibraryItem.FolderItem -> onBrowse(item)
+                                            is LibraryItem.FileItem -> onOpenFile(item.file)
+                                        }
                                     }
-                                }
-                                .padding(vertical = 12.dp),
-                        )
+                                    .padding(vertical = 12.dp),
+                            )
+                        }
                     }
                 }
             }
