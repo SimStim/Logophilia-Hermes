@@ -1,6 +1,7 @@
 package eu.logophilia.hermes
 
 import android.app.Application
+import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import eu.logophilia.hermes.api.LogophiliaApi
@@ -20,6 +21,18 @@ class HermesApplication : Application() {
 
     /** The private content root, shared by the engine and the UI (§6, §8). */
     val contentLayout: ContentLayout by lazy { ContentLayout(filesDir) }
+
+    /**
+     * §8: whether the About popup (full name, version, description, latest
+     * features) should appear once this process reaches the UI. Detected in
+     * [onCreate] — true cold starts only, never on waking, tab switches or
+     * rotations — by comparing the stored version marker against the running
+     * one; first installs have no marker yet, so they show it too. The
+     * marker is written the moment the mismatch is found, so the popup
+     * shows at most once per version.
+     */
+    var showAboutPopupOnStart: Boolean = false
+        private set
 
     val syncCoordinator: SyncCoordinator by lazy {
         // The API client renews its key through the greeting (§3.5) and
@@ -41,6 +54,17 @@ class HermesApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // §8: the version marker lives in its own small store, next to the
+        // API-key ("hermes_api") and sync ("hermes_sync") stores. A mismatch
+        // — an upgrade, or the absent marker of a first install — writes the
+        // current version and flags the popup for this process's UI.
+        val aboutPrefs = getSharedPreferences(ABOUT_PREFS_NAME, Context.MODE_PRIVATE)
+        if (aboutPrefs.getString(KEY_SHOWN_VERSION, null) != BuildConfig.VERSION_NAME) {
+            aboutPrefs.edit()
+                .putString(KEY_SHOWN_VERSION, BuildConfig.VERSION_NAME)
+                .apply()
+            showAboutPopupOnStart = true
+        }
         // §4 trigger: a qualifying network becomes available while the
         // application is running. The engine's gate and cooldown decide
         // whether an attempt actually happens.
@@ -50,5 +74,10 @@ class HermesApplication : Application() {
                     syncCoordinator.onNetworkAvailable()
                 }
             })
+    }
+
+    private companion object {
+        const val ABOUT_PREFS_NAME = "hermes_about"
+        const val KEY_SHOWN_VERSION = "shown_version"
     }
 }

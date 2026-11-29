@@ -14,7 +14,11 @@ class MainActivity : ComponentActivity() {
         val app = application as HermesApplication
         setContent {
             HermesTheme {
-                HermesApp(app.syncCoordinator, app.contentLayout)
+                HermesApp(
+                    app.syncCoordinator,
+                    app.contentLayout,
+                    showAboutPopupOnStart = app.showAboutPopupOnStart,
+                )
             }
         }
     }

@@ -32,8 +32,7 @@ different signing identity.
 
 | Name | Value | Where it appears |
 |---|---|---|
-| `app_name` | Logophilia Hermes | Launcher/system label (AndroidManifest), logo `contentDescription` (Home and About) |
-| `about_name` | Hermes | About page title, shown beneath the logophilia logo (§8 About — the logo already carries the wordmark) |
+| `app_name` | Logophilia Hermes | Launcher/system label (AndroidManifest), logo `contentDescription` (Home), About popup title |
 
 ### Bottom navigation tabs
 
@@ -42,7 +41,6 @@ different signing identity.
 | `tab_home` | Home | Bottom nav label, Home icon description |
 | `tab_library` | Library | Bottom nav label, Library icon description |
 | `tab_sync` | Sync | Bottom nav label, Sync icon description |
-| `tab_about` | About | Bottom nav label, About icon description |
 
 ### Content category labels (§8)
 
@@ -130,12 +128,21 @@ different signing identity.
 | `wifi_reason_auth` | authentication rejected | Amber reason: HTTP 401/403 |
 | `wifi_reason_server` | server error | Amber reason: any other unsuccessful greeting |
 
-### About (§8)
+### About popup (§8)
+
+Opened by tapping the logophilia logo on Home, and automatically once per
+new version on a cold start (first install included).
 
 | Name | Value | Where it appears |
 |---|---|---|
-| `about_description` | A companion for the Logophilia free loot: … | About page description |
-| `about_version` | Version %1$s | About page version line |
+| `about_description` | A companion for the Logophilia free loot: … | Popup description (static, ends with the copyright notice) |
+| `about_version` | Version %1$s | Popup version line |
+| `about_release_notes` | Latest features of this release: … | Popup last block |
+
+**Release workflow:** every release rewrites `about_release_notes` by hand
+and bumps `versionName` — the popup fires on the version change, so a
+forgotten bump means no popup (and the same reason makes some installers
+reject an unchanged build over an installed one).
 
 ## What is deliberately *not* in strings.xml
 

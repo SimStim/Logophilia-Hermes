@@ -1,7 +1,10 @@
 # Logophilia Hermes — Specification
 
-**Version 1.9 — 2026-11-28.** Supersedes `design outline.md`, which is kept for
-reference only and will be abandoned. v1.9 folds in the 0.0.6 housekeeping
+**Version 2.0 — 2026-11-28.** Supersedes `design outline.md`, which is kept for
+reference only and will be abandoned. v2.0 folds in the About merge: the
+About page is gone — its content became the info popup ("What's new"),
+opened by tapping the logophilia logo on Home and shown automatically once
+per new version on a cold start, first installs included (§8). v1.9 folds in the 0.0.6 housekeeping
 round: the cooldown timestamp is written when an attempt finishes, not when
 it begins (§4), and the UI typography is unified — main text in the body
 role, headings in the title-medium role, the label tier in Comfortaa, with
@@ -443,7 +446,8 @@ available content and make it easy to open.
 
 ### Home
 
-Logophilia logo (bundled assets, § Visual identity), the Wi-Fi indicator as a
+Logophilia logo (bundled assets, § Visual identity) — tappable, it opens the
+info popup (§ The info popup) — the Wi-Fi indicator as a
 large symbol — the same size as the synchronization symbol on the Sync page —
 counts of available books/albums/documents and other items, recently added
 content, quick
@@ -486,14 +490,25 @@ bottom navigation's Sync icon plays the rotation animation while a
 synchronization runs and stays neutral otherwise, so sync activity is
 visible from every tab.
 
-### About (replaces Settings)
+### The info popup (replaces About/Settings)
 
-Application information and version. There are no user preferences. The
-page shows the logophilia logo with the short name "Hermes" beneath it;
-the launcher and the system keep the full "Logophilia Hermes" (`app_name`)
-— the logo's wordmark would make a full-name title redundant there, and
-the short name distinguishes the page from the many unrelated "Hermes"
-apps.
+Application information and version; there are no user preferences — the app
+always follows the system theme (§2). The popup opens by tapping the
+logophilia logo on Home, and the same popup appears automatically once per
+new version on a cold start — first installs included. Content, top to
+bottom: the full app name "Logophilia Hermes" as the title (the popup does
+not repeat the logophilia logo, whose wordmark would make it redundant),
+the version line, the static description ending with the copyright notice,
+and the release's latest features — rewritten by hand for every release,
+together with the versionName bump (the popup fires on the change).
+
+Mechanics: a version marker in the app's private storage
+(`SharedPreferences`, file `hermes_about`) is compared against the running
+`BuildConfig.VERSION_NAME` in `Application.onCreate` — true cold starts
+only, never on waking, tab switches or rotations. A mismatch (upgrade or
+absent first-install marker) writes the current version immediately and
+flags the popup, so it shows at most once per version. The bottom
+navigation therefore has three destinations: Home, Library, Sync.
 
 ### Visual identity
 
@@ -508,7 +523,12 @@ Typography: the app bundles **EB Garamond** (body) and **Comfortaa**
 latin-subset variable fonts, with their OFL license files shipped in the
 APK. No user-side font installation is involved. Main text renders
 uniformly in the body role (`bodyLarge`), headings in the title-medium
-role — the About name is the single title-large exception (0.0.6).
+role (0.0.6) — the About page's single title-large exception retired with
+the page; the info popup's title uses the dialog's default heading role. The
+four category chips read one label step down (`labelMedium`) with 4 dp
+between them — the compact step that keeps the row on one line on narrow
+screens (0.0.6); both are deliberate, documented deviations from the
+component defaults.
 
 ### Status indicators
 

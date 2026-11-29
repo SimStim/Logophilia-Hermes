@@ -5,16 +5,15 @@
     in docs/STRINGS.md.
 -->
 <resources>
-    <!-- The launcher/system name is the full "Logophilia Hermes"; the About
-         page shows the short form under the logophilia logo (§8 About). -->
+    <!-- The launcher/system name is the full "Logophilia Hermes" — it also
+         titles the About popup, which does not repeat the logophilia logo
+         whose wordmark would make it redundant (§8). -->
     <string name="app_name">Logophilia Hermes</string>
-    <string name="about_name">Hermes</string>
 
     <!-- Bottom navigation tabs -->
     <string name="tab_home">Home</string>
     <string name="tab_library">Vault</string>
     <string name="tab_sync">Sync</string>
-    <string name="tab_about">About</string>
 
     <!-- Content category labels (§8 Library) -->
     <string name="category_books">Books</string>
@@ -107,7 +106,11 @@
     <string name="wifi_reason_auth">authentication failure</string>
     <string name="wifi_reason_server">server error</string>
 
-    <!-- About (§8) -->
+    <!-- About popup (§8): opened by tapping the logophilia logo on Home, and
+         automatically once per new version on a cold start — first installs
+         included. The release notes are rewritten by hand for every release,
+         together with the versionName bump (the popup fires on the change). -->
     <string name="about_description">A Logophilia companion app for easy access to the free loot. Conveniently hands over files to your media apps. Not a persistent vault. (C) 2026 by Eduard Pech.</string>
     <string name="about_version">[ %1$s ]</string>
+    <string name="about_release_notes">Hermes now shows its latest features here after every update.</string>
 </resources>

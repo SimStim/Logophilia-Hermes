@@ -83,7 +83,6 @@ private enum class Section(val labelRes: Int, val iconRes: Int) {
     Home(R.string.tab_home, R.drawable.ic_tab_home),
     Library(R.string.tab_library, R.drawable.ic_tab_library),
     Sync(R.string.tab_sync, R.drawable.ic_tab_sync),
-    About(R.string.tab_about, R.drawable.ic_tab_about),
 }
 
 private fun Category.labelRes(): Int = when (this) {
@@ -94,12 +93,45 @@ private fun Category.labelRes(): Int = when (this) {
 }
 
 /**
- * Application shell with the four destinations from SPECIFICATION.md §8.
- * All state flows from the [SyncCoordinator]; the filesystem is only read
+ * The four category chips, the one row both screens show (§8): Home's quick
+ * access and the Library's filter row are the same row by contract, so they
+ * share this one source and can never drift apart.
+ *
+ * The label reads one step down the Material 3 label scale — labelMedium
+ * (12 sp) instead of the component default labelLarge (14 sp). On real
+ * screens the wider Comfortaa at 14 sp pushed "Other" onto its own line;
+ * the weight, tracking and family stay at the theme's label role.
+ */
+@Composable
+private fun CategoryChip(
+    category: Category,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                stringResource(category.labelRes()),
+                style = MaterialTheme.typography.labelMedium,
+            )
+        },
+    )
+}
+
+/**
+ * Application shell with the three destinations from SPECIFICATION.md §8
+ * (Home, Library, Sync — the former About tab became the info popup). All
+ * state flows from the [SyncCoordinator]; the filesystem is only read
  * off the main thread.
  */
 @Composable
-fun HermesApp(coordinator: SyncCoordinator, contentLayout: ContentLayout) {
+fun HermesApp(
+    coordinator: SyncCoordinator,
+    contentLayout: ContentLayout,
+    showAboutPopupOnStart: Boolean = false,
+) {
     var current by rememberSaveable { mutableStateOf(Section.Home) }
     var libraryCategory by rememberSaveable { mutableStateOf(Category.Books.name) }
     // §8: the folder currently browsed inside the Library — hoisted here so
@@ -131,6 +163,11 @@ fun HermesApp(coordinator: SyncCoordinator, contentLayout: ContentLayout) {
 
     var showWifiPopup by remember { mutableStateOf(false) }
     var showSyncPopup by remember { mutableStateOf(false) }
+    // §8: the About popup — opens by tapping the logophilia logo on Home,
+    // and is seeded by the application's cold-start check so a new version
+    // (or a first install) shows it automatically, once. rememberSaveable:
+    // the popup survives a rotation while it is open.
+    var showAboutPopup by rememberSaveable { mutableStateOf(showAboutPopupOnStart) }
     val context = LocalContext.current
     val opener = remember { FileOpener(context) }
     val scope = rememberCoroutineScope()
@@ -184,6 +221,7 @@ fun HermesApp(coordinator: SyncCoordinator, contentLayout: ContentLayout) {
                 home = homeData,
                 wifi = wifi,
                 onWifiTap = { showWifiPopup = true },
+                onAboutTap = { showAboutPopup = true },
                 onOpenCategory = { selected ->
                     selectCategory(selected)
                     current = Section.Library
@@ -221,11 +259,6 @@ fun HermesApp(coordinator: SyncCoordinator, contentLayout: ContentLayout) {
                 coordinator = coordinator,
                 status = status,
                 onSyncTap = { showSyncPopup = true },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-            )
-            Section.About -> AboutScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
@@ -282,6 +315,30 @@ fun HermesApp(coordinator: SyncCoordinator, contentLayout: ContentLayout) {
             },
             confirmButton = {
                 TextButton(onClick = { showSyncPopup = false }) {
+                    Text(stringResource(R.string.popup_ok))
+                }
+            },
+        )
+    }
+    if (showAboutPopup) {
+        // §8: the info popup that replaced the About tab (and §2's "no
+        // settings, the app follows the system theme" lives here now). The
+        // same AlertDialog as every other popup in the app; the Home logo's
+        // tap opens it and the application's cold-start check seeds it once
+        // per new version. The logophilia logo is not repeated inside, so
+        // the full name titles the popup.
+        AlertDialog(
+            onDismissRequest = { showAboutPopup = false },
+            title = { Text(stringResource(R.string.app_name)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
+                    Text(stringResource(R.string.about_description))
+                    Text(stringResource(R.string.about_release_notes))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAboutPopup = false }) {
                     Text(stringResource(R.string.popup_ok))
                 }
             },
@@ -435,7 +492,7 @@ private fun SyncStateLines(
     Column(
         modifier = if (centered) modifier.fillMaxWidth() else modifier,
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             text = if (status.running) {
@@ -508,6 +565,7 @@ private fun HomeScreen(
     home: HomeData,
     wifi: WifiIndicator,
     onWifiTap: () -> Unit,
+    onAboutTap: () -> Unit,
     onOpenCategory: (Category) -> Unit,
     onOpenRecent: (Category, LibraryItem) -> Unit,
     modifier: Modifier = Modifier,
@@ -524,7 +582,11 @@ private fun HomeScreen(
                 if (isSystemInDarkTheme()) R.drawable.app_logo_dark else R.drawable.app_logo_light,
             ),
             contentDescription = stringResource(R.string.app_name),
-            modifier = Modifier.size(120.dp),
+            modifier = Modifier
+                .size(120.dp)
+                // §8: the logophilia logo opens the info popup — the About
+                // content found its home here when the About tab retired.
+                .clickable(onClick = onAboutTap),
         )
         Spacer(Modifier.height(8.dp))
         // §8: Home shows the Wi-Fi indicator as a large symbol — the same
@@ -562,13 +624,17 @@ private fun HomeScreen(
         }
         Spacer(Modifier.height(16.dp))
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            // 4 dp is the compact step between chips (below this app's old
+            // 8 dp): real screens only fit all four with the layout's own
+            // spacing reduced — the chip's inside padding is Material's and
+            // stays at the standard 8 dp.
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Category.entries.forEach { category ->
-                FilterChip(
+                CategoryChip(
+                    category = category,
                     selected = false,
                     onClick = { onOpenCategory(category) },
-                    label = { Text(stringResource(category.labelRes())) },
                 )
             }
         }
@@ -593,7 +659,11 @@ private fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onOpenRecent(category, item) }
-                            .padding(vertical = 4.dp),
+                            // The 48 dp minimum touch target (§8): with
+                            // 12 dp of vertical padding the row is
+                            // bodyLarge's 24 dp line + 24 — exactly like a
+                            // Library row, so both lists feel the same.
+                            .padding(vertical = 12.dp),
                     )
                 }
             }
@@ -637,19 +707,19 @@ private fun LibraryScreen(
     // subdirectory inside one — is hoisted to the app shell, so Home's
     // recently-added items can open the Library one level deep.
     Column(modifier = modifier.padding(16.dp)) {
-        // Chips centered like on the Home page, with the same 8 dp spacing
-        // between them (§8). Every tap returns to the chosen category's top
-        // level — including a tap on the already-active chip — so the top row
-        // always answers while an archive is browsed.
+        // Chips centered like on the Home page, with the same 4 dp compact
+        // spacing between them (§8). Every tap returns to the chosen category's
+        // top level — including a tap on the already-active chip — so the top
+        // row always answers while an archive is browsed.
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
         ) {
             Category.entries.forEach { category ->
-                FilterChip(
+                CategoryChip(
+                    category = category,
                     selected = category == selected,
                     onClick = { onSelect(category) },
-                    label = { Text(stringResource(category.labelRes())) },
                 )
             }
         }
@@ -677,9 +747,10 @@ private fun LibraryScreen(
         }
         if (browse != null) {
             // The back affordance: an arrow, left-justified with the list, on
-            // a full-width row so the tap target is generous. It pops exactly
-            // one level (§8 Library); tapping the active category chip above
-            // returns to the top level from any depth in one tap.
+            // a full-width row so the tap target is generous — 24 dp icon +
+            // 2 × 12 dp padding = the 48 dp minimum touch target (§8). It pops
+            // exactly one level (§8 Library); tapping the active category chip
+            // above returns to the top level from any depth in one tap.
             val current = browse
             Row(
                 modifier = Modifier
@@ -689,7 +760,7 @@ private fun LibraryScreen(
                             onBrowse(LibraryContent.parent(current, contentLayout, selected))
                         }
                     }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -828,41 +899,6 @@ private fun SyncScreen(
                 )
             }
         }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// About (§8) — there are no settings; the app follows the system theme (§2).
-// ---------------------------------------------------------------------------
-
-@Composable
-private fun AboutScreen(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Image(
-            painter = painterResource(
-                if (isSystemInDarkTheme()) R.drawable.app_logo_dark else R.drawable.app_logo_light,
-            ),
-            contentDescription = stringResource(R.string.app_name),
-            modifier = Modifier.size(96.dp),
-        )
-        Spacer(Modifier.height(12.dp))
-        // §8 About: the short name under the logophilia logo — the launcher
-        // keeps the full "Logophilia Hermes" (strings.xml app_name).
-        Text(text = stringResource(R.string.about_name), style = MaterialTheme.typography.titleLarge)
-        Text(
-            text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = stringResource(R.string.about_description),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 

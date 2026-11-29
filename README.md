@@ -164,3 +164,14 @@ which supersedes [design outline.md](design%20outline.md)).
   plurals and documented in `docs/STRINGS.md`; and the bundled variable fonts
   (EB Garamond body, Comfortaa headings) wired into the theme, OFL licenses
   shipped in the APK.
+- **Post-release polish + the About merge (spec v2.0).** Physical-device UI
+  rounds: the four category chips read one label step down (`labelMedium`) with
+  4 dp between them so all four stay on one line on real screens; the Home
+  recents and the Library back row sit on the 48 dp minimum touch target; the
+  sync state lines follow the 4 dp grid. The About tab is gone — its content
+  became the info popup (full app name, version line, description with the
+  copyright notice, and a hand-rewritten "What's new" block per release),
+  opened by tapping the logophilia logo on Home and shown automatically once
+  per new version on a cold start, first installs included (version marker in
+  `hermes_about` SharedPreferences). Dialog bodies stay at the Material
+  default (`bodyMedium`); every dialog in the app renders the same.
