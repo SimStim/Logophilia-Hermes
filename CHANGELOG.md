@@ -1,8 +1,42 @@
 # Changelog
 
 All notable changes to **Logophilia Hermes**. Format loosely follows
-[Keep a Changelog](https://keepachangelog.com/). The 0.0.8 release below
-ships the **0.0.7 → 0.0.8** update; single modifications are not released.
+[Keep a Changelog](https://keepachangelog.com/). The 0.0.9 release below
+ships the **0.0.8 → 0.0.9** update; single modifications are not released.
+
+## 0.0.9 — 2026-12-01
+
+### Added
+
+- **Landscape mode: three columns on Home and Sync (§8).** In landscape
+  (`maxWidth > maxHeight && maxWidth >= 480.dp`), both screens arrange into
+  three vertically-scrollable columns so everything fits without scrolling on
+  phone screens: Home puts logo + Wi-Fi | category count buttons | five
+  recently-retrieved items (single-line ellipsis, compact 8 dp row padding);
+  Sync puts the sync glyph + button | state heading + new/updated/retired
+  counts | two-line "Last attempt" and "Manual sync" status + any failure card.
+- **The four category counts on Home are buttons.** They render as
+  uniform-width `OutlinedButton`s (`1 Book`/`N Books`, `1 OST`/`N OSTs`,
+  `1 Document`/`N Documents`, `1 Other`/`N Others`), each opening that
+  category's top level in the Vault; `LibraryContent.counts` counts all
+  top-level Vault rows in `Music` (matching `Books`, `Documents`, and
+  `Other`, including marked-off tombstones).
+
+### Changed
+
+- **Home now shows up to five recently retrieved items.** `HOME_RECENT_LIMIT`
+  in `ui/UiConfig.kt` is restored to 5.
+- **Consistent category naming and singular/plural labels across Home and
+  Vault.** `Music`/`albums` and `Other`/`other item` are now `OST`/`OSTs` and
+  `Other`/`Others` on both screens, and the Vault's category chips adapt to
+  the item count (`Book`/`Books`, `OST`/`OSTs`, `Document`/`Documents`,
+  `Other`/`Others` for 1 vs 0 or ≥ 2 items).
+
+### Fixed
+
+- **Vertical scrolling on Home and Sync (§8).** Portrait Home and Sync (plus
+  the Sync and About popups) scroll vertically so large font scales or short
+  viewports never clip.
 
 ## 0.0.8 — 2026-12-01
 

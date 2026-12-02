@@ -15,28 +15,40 @@
     <string name="tab_library">Vault</string>
     <string name="tab_sync">Sync</string>
 
-    <!-- Content category labels (§8 Library) -->
-    <string name="category_books">Books</string>
-    <string name="category_music">Music</string>
-    <string name="category_documents">Documents</string>
-    <string name="category_other">Other</string>
+    <!-- Content category labels (§8 Library): singular for 1 item, plural otherwise -->
+    <plurals name="category_books">
+        <item quantity="one">Book</item>
+        <item quantity="other">Books</item>
+    </plurals>
+    <plurals name="category_music">
+        <item quantity="one">OST</item>
+        <item quantity="other">OSTs</item>
+    </plurals>
+    <plurals name="category_documents">
+        <item quantity="one">Document</item>
+        <item quantity="other">Documents</item>
+    </plurals>
+    <plurals name="category_other">
+        <item quantity="one">Other</item>
+        <item quantity="other">Others</item>
+    </plurals>
 
-    <!-- Home (§8): the counts are a vertical list, one ICU plural per line -->
+    <!-- Home (§8): the counts are a vertical list of buttons, one ICU plural per line -->
     <plurals name="home_count_books">
-        <item quantity="one">1 book</item>
-        <item quantity="other">%d books</item>
+        <item quantity="one">1 Book</item>
+        <item quantity="other">%d Books</item>
     </plurals>
     <plurals name="home_count_albums">
-        <item quantity="one">1 album</item>
-        <item quantity="other">%d albums</item>
+        <item quantity="one">1 OST</item>
+        <item quantity="other">%d OSTs</item>
     </plurals>
     <plurals name="home_count_documents">
-        <item quantity="one">1 document</item>
-        <item quantity="other">%d documents</item>
+        <item quantity="one">1 Document</item>
+        <item quantity="other">%d Documents</item>
     </plurals>
     <plurals name="home_count_other">
-        <item quantity="one">1 other item</item>
-        <item quantity="other">%d other items</item>
+        <item quantity="one">1 Other</item>
+        <item quantity="other">%d Others</item>
     </plurals>
     <string name="home_recently_added">Recently retrieved</string>
 
@@ -112,12 +124,17 @@
     </plurals>
     <string name="sync_state_failure">Sync failed</string>
     <string name="sync_last_attempt">Last attempt: %1$s</string>
+    <string name="sync_last_attempt_label">Last attempt</string>
     <string name="sync_never_attempted">Never synced</string>
     <string name="sync_cooldown">Next attempt available in %1$s</string>
     <!-- The cooldown line's constant texts (0.0.6): while an attempt runs,
          while a timer runs, and whenever neither is the case. -->
     <string name="sync_manual_running">Manual synchronization running.</string>
     <string name="sync_manual_available">Manual synchronization available.</string>
+    <string name="sync_manual_label">Manual sync</string>
+    <string name="sync_status_available">Available</string>
+    <string name="sync_status_running">Running</string>
+    <string name="sync_status_cooldown">Available in %1$s</string>
     <string name="sync_manual">Sync</string>
     <string name="sync_desc_idle">Synchronization: idle</string>
     <string name="sync_desc_running">Synchronization: running</string>
@@ -149,5 +166,5 @@
     <string name="about_description">A Logophilia companion app for easy access to the free loot. Conveniently hands over files to your media apps. Not a persistent vault. (C) 2026 by Eduard Pech.</string>
     <string name="about_version">[ %1$s ]</string>
     <string name="about_latest_features">Latest features</string>
-    <string name="about_release_notes">Fixed a visual glitch in the Vault: changing a highlighted row through its menu (Remove, Retrieve or Cancel retrieval) now clears the highlight marker right away, so the grey or cobalt text is visible immediately.</string>
+    <string name="about_release_notes">New: in landscape, Home and Sync arrange into three columns so everything fits without scrolling, and the four category counts on Home are now buttons — Books, OSTs, Documents, Others — each opening that category at the top level of the Vault. Labels follow their counts (1 Book, 13 OSTs, 1 Document, 1 Other), up to five recently retrieved items are shown, and pages scroll in portrait when space is tight.</string>
 </resources>

@@ -165,12 +165,12 @@ object LibraryContent {
         return File(file.parentFile, base).exists()
     }
 
-    /** Home screen counts (§8): books, albums (extracted OSTs), documents, other. */
+    /** Home and Vault category counts (§8): books, OSTs, documents, others. */
     data class Counts(val books: Int, val albums: Int, val documents: Int, val other: Int)
 
     fun counts(layout: ContentLayout): Counts = Counts(
         books = topLevel(layout, Category.Books).size,
-        albums = layout.music.listFiles().orEmpty().count { it.isDirectory },
+        albums = topLevel(layout, Category.Music).size,
         documents = topLevel(layout, Category.Documents).size,
         other = topLevel(layout, Category.Other).size,
     )

@@ -1,7 +1,12 @@
 # Logophilia Hermes — Specification
 
-**Version 2.7 — 2026-12-01.** Supersedes `design outline.md`,
-which is kept for reference only and will be abandoned. v2.7 clears the
+**Version 2.8 — 2026-12-01.** Supersedes `design outline.md`,
+which is kept for reference only and will be abandoned. v2.8 turns the four
+category counts on Home into buttons opening the Vault, restores
+`HOME_RECENT_LIMIT` to five rows, makes
+portrait Home and Sync vertically scrollable, and arranges both screens into
+three scrollable columns in landscape so all five recents and all sync details
+fit without scrolling. v2.7 clears the
 one-time Vault reveal marker as soon as the revealed row's storage state
 changes (Remove confirmed, Retrieve or Cancel retrieval), so its new grey or
 cobalt text is visible at once. v2.6 adds the one-time Vault reveal: a
@@ -488,11 +493,14 @@ available content and make it easy to open.
 Logophilia logo (bundled assets, § Visual identity) — tappable, it opens the
 info popup (§ The info popup) — the Wi-Fi indicator as a
 large symbol — the same size as the synchronization symbol on the Sync page —
-counts of available books/albums/documents and other items, up to three
-recently retrieved rows (`HOME_RECENT_LIMIT` in `ui/UiConfig.kt`), quick
-access to content categories. Home shows no separate sync symbol and no
-colored status circle: sync status lives in the bottom navigation's animated
-Sync icon and on the Sync page; each indicator has exactly one visual home.
+the four category counts rendered as equal-width `OutlinedButton`s (`1 Book` /
+`N Books`, `1 OST` / `N OSTs`, `1 Document` / `N Documents`, `1 Other` /
+`N Others`) — each counting all top-level Vault items in its category and
+opening that category at its top level in the Vault — and up to five recently
+retrieved rows (`HOME_RECENT_LIMIT` in `ui/UiConfig.kt`). Home shows no
+separate sync symbol and no colored status circle: sync status lives in the
+bottom navigation's animated Sync icon and on the Sync page; each indicator has
+exactly one visual home.
 
 "Recently added" is derived from file modification times, newest first, and
 lists top-level items only: a new OST album appears once, never as its inner
@@ -521,10 +529,19 @@ being masked by the marker. Inside the Vault, a folder tap
 still browses one level down (§8 Library). Recently-added items never launch
 an external application themselves; the vault's filename tap does.
 
+Home's vertical layout scrolls when height is tight; in landscape
+(`maxWidth > maxHeight && maxWidth >= 480.dp`), it splits into three
+vertically-scrollable columns — logo and Wi-Fi indicator on the left, the four
+category buttons in the middle, and the five recently-retrieved rows on the
+right (single-line ellipsis and compact row spacing so all five remain visible
+without scrolling).
+
 ### Library
 
-Browse locally synchronized content by category: Books, Music, Documents,
-Other. The listing is hierarchical: plain files appear as items; each
+Browse locally synchronized content by category: Books, OSTs, Documents,
+Others — the chip labels follow singular/plural count (`Book`/`Books`,
+`OST`/`OSTs`, `Document`/`Documents`, `Other`/`Others` for 1 vs 0 or ≥ 2
+items). The listing is hierarchical: plain files appear as items; each
 extracted archive appears as a single item named after the archive basename
 without ".zip"; tapping it lists what it contains (`.hash` markers and
 sidecars are never listed). Subdirectories inside an archive are browsed the
@@ -545,7 +562,12 @@ color-coded sync indicator in the app; tapping it opens a small detail
 popup: status, last error if any, and the remaining cooldown time. The
 bottom navigation's Sync icon plays the rotation animation while a
 synchronization runs and stays neutral otherwise, so sync activity is
-visible from every tab.
+visible from every tab. Like Home, the vertical layout scrolls when height is
+tight, and landscape (`maxWidth > maxHeight && maxWidth >= 480.dp`) uses three
+vertically-scrollable columns: the synchronization symbol and Sync button on
+the left, the state heading and new/updated/retired counts in the middle, and
+"Last attempt" (timestamp on line 2), "Manual sync" (status/countdown on line 2)
+and any failure card on the right.
 
 ### The info popup (replaces About/Settings)
 

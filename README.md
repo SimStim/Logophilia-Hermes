@@ -211,11 +211,17 @@ which supersedes [design outline.md](design%20outline.md)).
   then restores the greyed, off-marked tombstone. The `⋮` menu is disabled
   throughout a synchronization. Legacy `.hash` metadata is converted after a
   successful sync.
-- **Home recents (spec v2.7).** At most three "Recently retrieved" rows,
-  tunable through `HOME_RECENT_LIMIT` in `ui/UiConfig.kt`; tapping one always
-  opens the Vault at its category's top level, so a music album no longer
-  lands straight in its track list. The tapped row is scrolled into view and
-  marked once — Material's `primaryContainer` background with matching ink —
-  until you navigate away or change that item's state from the dot-menu, so
-  its grey/cobalt text becomes visible; tap the Home recent again to bring the
-  mark back.
+- **Home recents and landscape (spec v2.7–v2.8).** Up to five "Recently
+  retrieved" rows, tunable through `HOME_RECENT_LIMIT` in `ui/UiConfig.kt`;
+  tapping one always opens the Vault at its category's top level, so an OST
+  no longer lands straight in its track list. Home's four category counts are
+  equal-width `OutlinedButton`s (`Books`, `OSTs`, `Documents`, `Others`) that
+  open the corresponding category in the Vault, and the Vault's category chips
+  follow singular/plural (`Book`/`Books`, `OST`/`OSTs`, `Document`/`Documents`,
+  `Other`/`Others`). The tapped recent row is scrolled into view and marked
+  once — Material's `primaryContainer` background with matching ink — until
+  you navigate away or change that item's state from the dot-menu, so its
+  grey/cobalt text becomes visible; tap the Home recent again to bring the
+  mark back. Both Home and Sync scroll when vertical space is tight and
+  arrange into three columns in landscape so all five recents and all sync
+  details stay visible without scrolling.

@@ -46,19 +46,19 @@ different signing identity.
 
 | Name | Value | Where it appears |
 |---|---|---|
-| `category_books` | Books | Home category chips, Library filter chips |
-| `category_music` | Music | Home category chips, Library filter chips |
-| `category_documents` | Documents | Home category chips, Library filter chips |
-| `category_other` | Other | Home category chips, Library filter chips |
+| `category_books` (plurals) | Book / Books | Library filter chips (1 item vs 0 / ≥ 2) |
+| `category_music` (plurals) | OST / OSTs | Library filter chips (1 item vs 0 / ≥ 2) |
+| `category_documents` (plurals) | Document / Documents | Library filter chips (1 item vs 0 / ≥ 2) |
+| `category_other` (plurals) | Other / Others | Library filter chips (1 item vs 0 / ≥ 2) |
 
 ### Home (§8)
 
 | Name | Value | Where it appears |
 |---|---|---|
-| `home_count_books` (plurals) | 1 book / %d books | Home counts list, one line per category |
-| `home_count_albums` (plurals) | 1 album / %d albums | Home counts list |
-| `home_count_documents` (plurals) | 1 document / %d documents | Home counts list |
-| `home_count_other` (plurals) | 1 other item / %d other items | Home counts list |
+| `home_count_books` (plurals) | 1 Book / %d Books | Home category button linking to Vault (Books) |
+| `home_count_albums` (plurals) | 1 OST / %d OSTs | Home category button linking to Vault (Music/OSTs) |
+| `home_count_documents` (plurals) | 1 Document / %d Documents | Home category button linking to Vault (Documents) |
+| `home_count_other` (plurals) | 1 Other / %d Others | Home category button linking to Vault (Others) |
 | `home_recently_added` | Recently retrieved | Home recent-items heading |
 
 ### Library (§8)
@@ -96,11 +96,16 @@ different signing identity.
 | `sync_count_updated` (plurals) | 1 updated / %d updated | Count line, visible in every state (see `sync_count_new`, 0.0.6) |
 | `sync_count_removed` (plurals) | 1 retired / %d retired | Count line, visible in every state (see `sync_count_new`, 0.0.6) |
 | `sync_state_failure` | Sync failed | After a failed attempt (details in the error card below the Sync button) |
-| `sync_last_attempt` | Last attempt: %1$s | Sync page, timestamp of the last attempt |
+| `sync_last_attempt` | Last attempt: %1$s | Sync page (portrait), timestamp of the last attempt |
+| `sync_last_attempt_label` | Last attempt | Sync page (landscape column 3), heading above the timestamp |
 | `sync_never_attempted` | Never synced | Sync page before any attempt |
-| `sync_cooldown` | Next attempt available in %1$s | Sync page and popup while the cooldown runs (`%1$s` = m:ss); the line never disappears (0.0.6) |
-| `sync_manual_running` | Manual synchronization running. | The cooldown line's text while an attempt is in flight (0.0.6) |
-| `sync_manual_available` | Manual synchronization available. | The cooldown line's text whenever no timer runs and no attempt is in flight (0.0.6) |
+| `sync_cooldown` | Next attempt available in %1$s | Sync page (portrait) and popup while the cooldown runs (`%1$s` = m:ss); the line never disappears (0.0.6) |
+| `sync_manual_running` | Manual synchronization running. | The cooldown line's text (portrait and popup) while an attempt is in flight (0.0.6) |
+| `sync_manual_available` | Manual synchronization available. | The cooldown line's text (portrait and popup) whenever no timer runs and no attempt is in flight (0.0.6) |
+| `sync_manual_label` | Manual sync | Sync page (landscape column 3), heading above the manual-sync status |
+| `sync_status_available` | Available | Sync page (landscape column 3), status under `Manual sync` when ready |
+| `sync_status_running` | Running | Sync page (landscape column 3), status under `Manual sync` while running |
+| `sync_status_cooldown` | Available in %1$s | Sync page (landscape column 3), status under `Manual sync` while cooling down (`%1$s` = m:ss) |
 | `sync_manual` | Sync | Manual Sync button |
 | `sync_desc_idle` / `sync_desc_running` / `sync_desc_done` / `sync_desc_failed` | Synchronization: … | Sync symbol `contentDescription` (accessibility) |
 
@@ -138,7 +143,7 @@ new version on a cold start (first install included).
 | `about_description` | A Logophilia companion app for easy access to the free loot. … (C) 2026 by Eduard Pech. | Popup description (static, ends with the copyright notice) |
 | `about_version` | [ %1$s ] | Popup version line |
 | `about_latest_features` | Latest features | Popup heading separating the static description from the release notes |
-| `about_release_notes` | Fixed a visual glitch in the Vault: changing a highlighted row through its menu… now clears the highlight marker right away, so the grey or cobalt text is visible immediately. | Popup block under that heading; rewritten every release (0.0.8 covers the Vault highlight marker fix) |
+| `about_release_notes` | New: in landscape, Home and Sync arrange into three columns so everything fits without scrolling, and the four category counts on Home are now buttons — Books, OSTs, Documents, Others — each opening that category at the top level of the Vault. Labels follow their counts (1 Book, 13 OSTs, 1 Document, 1 Other), up to five recently retrieved items are shown, and pages scroll in portrait when space is tight. | Popup block under that heading; rewritten every release (0.0.9 covers the landscape three-column layout and the Home count buttons) |
 
 **Release workflow:** every release rewrites `about_release_notes` by hand
 and bumps `versionName` — the popup fires on the version change, so a

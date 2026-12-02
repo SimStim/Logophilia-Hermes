@@ -12,20 +12,25 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -39,6 +44,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +68,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
@@ -96,17 +103,15 @@ private enum class Section(val labelRes: Int, val iconRes: Int) {
     Sync(R.string.tab_sync, R.drawable.ic_tab_sync),
 }
 
-private fun Category.labelRes(): Int = when (this) {
-    Category.Books -> R.string.category_books
-    Category.Music -> R.string.category_music
-    Category.Documents -> R.string.category_documents
-    Category.Other -> R.string.category_other
+private fun Category.pluralLabelRes(): Int = when (this) {
+    Category.Books -> R.plurals.category_books
+    Category.Music -> R.plurals.category_music
+    Category.Documents -> R.plurals.category_documents
+    Category.Other -> R.plurals.category_other
 }
 
 /**
- * The four category chips, the one row both screens show (§8): Home's quick
- * access and the Library's filter row are the same row by contract, so they
- * share this one source and can never drift apart.
+ * The four category chips in the Vault (§8).
  *
  * The label reads one step down the Material 3 label scale — labelMedium
  * (12 sp) instead of the component default labelLarge (14 sp). On real
@@ -116,6 +121,7 @@ private fun Category.labelRes(): Int = when (this) {
 @Composable
 private fun CategoryChip(
     category: Category,
+    count: Int,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -124,7 +130,7 @@ private fun CategoryChip(
         onClick = onClick,
         label = {
             Text(
-                stringResource(category.labelRes()),
+                quantityLabel(category.pluralLabelRes(), count),
                 style = MaterialTheme.typography.labelMedium,
             )
         },
@@ -296,8 +302,8 @@ fun HermesApp(
                 wifi = wifi,
                 onWifiTap = { showWifiPopup = true },
                 onAboutTap = { showAboutPopup = true },
-                onOpenCategory = { selected ->
-                    selectCategory(selected)
+                onOpenCategory = { chosen ->
+                    selectCategory(chosen)
                     current = Section.Library
                 },
                 onOpenRecent = { category, item ->
@@ -316,6 +322,7 @@ fun HermesApp(
             )
             Section.Library -> LibraryScreen(
                 contentLayout = contentLayout,
+                counts = homeData,
                 selected = category,
                 browse = libraryBrowse,
                 highlightName = revealedItem,
@@ -378,7 +385,10 @@ fun HermesApp(
             onDismissRequest = { showSyncPopup = false },
             title = { Text(stringResource(R.string.popup_sync_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     val tick = rememberTickSeconds()
                     // `status` is a key on purpose (0.0.6): the moment an
                     // attempt ends, the remaining time is read fresh — not
@@ -426,7 +436,10 @@ fun HermesApp(
             onDismissRequest = { showAboutPopup = false },
             title = { Text(stringResource(R.string.app_name)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
                     Text(stringResource(R.string.about_description))
                     Text(
@@ -610,6 +623,11 @@ private fun installButtonText(suggestion: InstallSuggestion?): String =
 private fun quantityString(pluralsRes: Int, count: Int): String =
     LocalContext.current.resources.getQuantityString(pluralsRes, count, count)
 
+/** Word-only ICU plural label (e.g. "OST" vs "OSTs" for Vault chips). */
+@Composable
+private fun quantityLabel(pluralsRes: Int, count: Int): String =
+    LocalContext.current.resources.getQuantityString(pluralsRes, count)
+
 /** Re-composes once per second while its screen is visible. */
 @Composable
 private fun rememberTickSeconds(): Long {
@@ -745,7 +763,6 @@ private fun syncStateDescription(status: SyncStatus): String = when {
  * thread by the app shell and seeded with zeros, so the list is complete
  * from the very first frame and no placeholder text ever flashes.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HomeScreen(
     home: HomeData,
@@ -756,104 +773,185 @@ private fun HomeScreen(
     onOpenRecent: (Category, LibraryItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Image(
-            painter = painterResource(
-                if (isSystemInDarkTheme()) R.drawable.app_logo_dark else R.drawable.app_logo_light,
-            ),
-            contentDescription = stringResource(R.string.app_name),
-            modifier = Modifier
-                .size(120.dp)
-                // §8: the logophilia logo opens the info popup — the About
-                // content found its home here when the About tab retired.
-                .clickable(onClick = onAboutTap),
-        )
-        Spacer(Modifier.height(8.dp))
-        // §8: Home shows the Wi-Fi indicator as a large symbol — the same
-        // size as the synchronization symbol on the Sync page — and no
-        // separate sync symbol and no colored status circle: sync status
-        // lives in the bottom navigation's animated Sync icon and on the
-        // Sync page; each indicator has exactly one visual home.
-        WifiSymbol(state = wifi, onClick = onWifiTap)
-        Spacer(Modifier.height(16.dp))
-        // §8 Home: the counts as a vertical list, one line per category.
-        // The list is painted in every state — zeros until the first vault
-        // read lands, then the found values (0.0.6 housekeeping), so the
-        // lines never swap for a placeholder.
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = quantityString(R.plurals.home_count_books, home.books),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = quantityString(R.plurals.home_count_albums, home.albums),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = quantityString(R.plurals.home_count_documents, home.documents),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = quantityString(R.plurals.home_count_other, home.other),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        FlowRow(
-            // 4 dp is the compact step between chips (below this app's old
-            // 8 dp): real screens only fit all four with the layout's own
-            // spacing reduced — the chip's inside padding is Material's and
-            // stays at the standard 8 dp.
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Category.entries.forEach { category ->
-                CategoryChip(
-                    category = category,
-                    selected = false,
-                    onClick = { onOpenCategory(category) },
-                )
+    // §8: portrait keeps the vertical stack (logo + Wi-Fi, category buttons,
+    // up to 5 recently retrieved items) inside a scroll container; landscape
+    // splits into three columns — logo + Wi-Fi | category buttons | recently
+    // retrieved — so all five recent items are visible without scrolling.
+    BoxWithConstraints(modifier = modifier) {
+        val landscape = maxWidth > maxHeight && maxWidth >= 480.dp
+        if (landscape) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(0.7f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    HomeIdentity(
+                        wifi = wifi,
+                        onWifiTap = onWifiTap,
+                        onAboutTap = onAboutTap,
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    HomeCounts(
+                        home = home,
+                        onOpenCategory = onOpenCategory,
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    HomeRecents(
+                        recent = home.recent,
+                        onOpenRecent = onOpenRecent,
+                        compact = true,
+                    )
+                }
             }
-        }
-        Spacer(Modifier.height(16.dp))
-        val recent = home.recent
-        if (recent.isNotEmpty()) {
-            Text(
-                text = stringResource(R.string.home_recently_added),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            LazyColumn {
-                items(recent) { (category, item) ->
-                    // §8: every recent tap opens the Vault at the category's
-                    // top level, where the item is listed — albums included.
-                    // The Vault's own filename tap then opens or browses it.
-                    Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenRecent(category, item) }
-                            // The 48 dp minimum touch target (§8): with
-                            // 12 dp of vertical padding the row is
-                            // bodyLarge's 24 dp line + 24 — exactly like a
-                            // Library row, so both lists feel the same.
-                            .padding(vertical = 12.dp),
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                HomeIdentity(
+                    wifi = wifi,
+                    onWifiTap = onWifiTap,
+                    onAboutTap = onAboutTap,
+                )
+                Spacer(Modifier.height(16.dp))
+                HomeCounts(
+                    home = home,
+                    onOpenCategory = onOpenCategory,
+                )
+                if (home.recent.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    HomeRecents(
+                        recent = home.recent,
+                        onOpenRecent = onOpenRecent,
+                        compact = false,
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HomeIdentity(
+    wifi: WifiIndicator,
+    onWifiTap: () -> Unit,
+    onAboutTap: () -> Unit,
+) {
+    Image(
+        painter = painterResource(
+            if (isSystemInDarkTheme()) R.drawable.app_logo_dark else R.drawable.app_logo_light,
+        ),
+        contentDescription = stringResource(R.string.app_name),
+        modifier = Modifier
+            .size(120.dp)
+            // §8: the logophilia logo opens the info popup — the About
+            // content found its home here when the About tab retired.
+            .clickable(onClick = onAboutTap),
+    )
+    Spacer(Modifier.height(8.dp))
+    // §8: Home shows the Wi-Fi indicator as a large symbol — the same
+    // size as the synchronization symbol on the Sync page — and no
+    // separate sync symbol and no colored status circle: sync status
+    // lives in the bottom navigation's animated Sync icon and on the
+    // Sync page; each indicator has exactly one visual home.
+    WifiSymbol(state = wifi, onClick = onWifiTap)
+}
+
+@Composable
+private fun HomeCounts(
+    home: HomeData,
+    onOpenCategory: (Category) -> Unit,
+) {
+    // §8 Home: the counts as a vertical column of equal-width OutlinedButtons,
+    // each opening the matching Vault category at its top level. Painted in
+    // every state — zeros until the first vault read lands, then the found
+    // values (0.0.6 housekeeping), so nothing swaps for a placeholder.
+    val entries = listOf(
+        Triple(Category.Books, R.plurals.home_count_books, home.books),
+        Triple(Category.Music, R.plurals.home_count_albums, home.albums),
+        Triple(Category.Documents, R.plurals.home_count_documents, home.documents),
+        Triple(Category.Other, R.plurals.home_count_other, home.other),
+    )
+    Column(
+        modifier = Modifier.width(IntrinsicSize.Max),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        entries.forEach { (category, pluralsRes, count) ->
+            OutlinedButton(
+                onClick = { onOpenCategory(category) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = quantityString(pluralsRes, count),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeRecents(
+    recent: List<Pair<Category, LibraryItem>>,
+    onOpenRecent: (Category, LibraryItem) -> Unit,
+    compact: Boolean,
+) {
+    if (recent.isEmpty()) return
+    Text(
+        text = stringResource(R.string.home_recently_added),
+        style = MaterialTheme.typography.titleMedium,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (compact) Spacer(Modifier.height(4.dp))
+    // In landscape, 8 dp vertical padding + single-line ellipsis keeps all
+    // five rows visible together without scrolling; portrait keeps the
+    // 12 dp padding (48 dp touch target matching Library rows).
+    val rowPadding = if (compact) 8.dp else 12.dp
+    recent.forEach { (category, item) ->
+        // §8: every recent tap opens the Vault at the category's
+        // top level, where the item is listed — OSTs included.
+        // The Vault's own filename tap then opens or browses it.
+        Text(
+            text = item.name,
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            maxLines = if (compact) 1 else Int.MAX_VALUE,
+            overflow = if (compact) TextOverflow.Ellipsis else TextOverflow.Clip,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOpenRecent(category, item) }
+                .padding(vertical = rowPadding),
+        )
     }
 }
 
@@ -864,6 +962,13 @@ private data class HomeData(
     val other: Int,
     val recent: List<Pair<Category, LibraryItem>>,
 ) {
+    fun countFor(category: Category): Int = when (category) {
+        Category.Books -> books
+        Category.Music -> albums
+        Category.Documents -> documents
+        Category.Other -> other
+    }
+
     companion object {
         /**
          * The seeded start state (0.0.6 housekeeping): zeros everywhere, so
@@ -881,6 +986,7 @@ private data class HomeData(
 @Composable
 private fun LibraryScreen(
     contentLayout: ContentLayout,
+    counts: HomeData,
     selected: Category,
     browse: LibraryItem.FolderItem?,
     highlightName: String?,
@@ -913,10 +1019,10 @@ private fun LibraryScreen(
         if (status.running) openMenu = null
     }
     Column(modifier = modifier.padding(16.dp)) {
-        // Chips centered like on the Home page, with the same 4 dp compact
-        // spacing between them (§8). Every tap returns to the chosen category's
-        // top level — including a tap on the already-active chip — so the top
-        // row always answers while an archive is browsed.
+        // Centered category chips with 4 dp compact spacing (§8). Every tap
+        // returns to the chosen category's top level — including a tap on the
+        // already-active chip — so the top row always answers while an
+        // archive is browsed.
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
@@ -924,6 +1030,7 @@ private fun LibraryScreen(
             Category.entries.forEach { category ->
                 CategoryChip(
                     category = category,
+                    count = counts.countFor(category),
                     selected = category == selected,
                     onClick = { onSelect(category) },
                 )
@@ -1224,73 +1331,183 @@ private fun SyncScreen(
     modifier: Modifier = Modifier,
 ) {
     val tick = rememberTickSeconds()
-    Column(
-        modifier = modifier.padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        SyncGlyph(
-            status = status,
-            onClick = onSyncTap,
-        )
-        Spacer(Modifier.height(12.dp))
-        // The cooldown is read first so the state line can react to it (§8):
-        // a fresh app open within five minutes of the last attempt must not
-        // claim readiness while the button is still gated. `status` is a key
-        // on purpose (0.0.6): the moment an attempt ends, the remaining time
-        // is read fresh — not up to a second later on the next tick.
-        val remaining = remember(tick, status) { coordinator.cooldownRemainingMillis() }
-        SyncStateLines(
-            status = status,
-            modifier = Modifier.fillMaxWidth(),
-            centered = true,
-            coolingDown = remaining > 0,
-        )
-        Spacer(Modifier.height(8.dp))
-        val lastAttempt = coordinator.lastSyncAttemptMillis()
-        Text(
-            text = lastAttempt?.let {
-                stringResource(
-                    R.string.sync_last_attempt,
-                    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                        .format(Date(it)),
-                )
-            } ?: stringResource(R.string.sync_never_attempted),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(12.dp))
-        // The cooldown line never leaves (0.0.6 housekeeping): "running"
-        // while an attempt is in flight, the timer while it runs, the
-        // manual-availability note otherwise.
-        Text(
-            text = syncCooldownLine(status, remaining),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(16.dp))
-        Button(
-            enabled = !status.running && remaining <= 0,
-            onClick = { coordinator.requestSync() },
-        ) {
-            Text(stringResource(R.string.sync_manual))
-        }
-        // The failure detail appears and disappears with a failure; below the
-        // button it never interrupts the fixed text block above (0.0.6).
-        (status.lastOutcome as? SyncOutcome.Failure)?.let { failure ->
-            Spacer(Modifier.height(12.dp))
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                ),
+    // The cooldown is read first so the state line can react to it (§8):
+    // a fresh app open within five minutes of the last attempt must not
+    // claim readiness while the button is still gated. `status` is a key
+    // on purpose (0.0.6): the moment an attempt ends, the remaining time
+    // is read fresh — not up to a second later on the next tick.
+    val remaining = remember(tick, status) { coordinator.cooldownRemainingMillis() }
+    val lastAttempt = coordinator.lastSyncAttemptMillis()
+    val formattedLastAttempt = lastAttempt?.let {
+        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it))
+    }
+
+    BoxWithConstraints(modifier = modifier) {
+        val landscape = maxWidth > maxHeight && maxWidth >= 480.dp
+        if (landscape) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = failure.message,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(12.dp),
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    SyncGlyph(
+                        status = status,
+                        onClick = onSyncTap,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Button(
+                        enabled = !status.running && remaining <= 0,
+                        onClick = { coordinator.requestSync() },
+                    ) {
+                        Text(stringResource(R.string.sync_manual))
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    SyncStateLines(
+                        status = status,
+                        modifier = Modifier.fillMaxWidth(),
+                        centered = true,
+                        coolingDown = remaining > 0,
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.sync_last_attempt_label),
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = formattedLastAttempt ?: stringResource(R.string.sync_never_attempted),
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.sync_manual_label),
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = when {
+                            status.running -> stringResource(R.string.sync_status_running)
+                            remaining > 0 -> stringResource(
+                                R.string.sync_status_cooldown,
+                                formatCooldown(remaining),
+                            )
+                            else -> stringResource(R.string.sync_status_available)
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                    )
+                    SyncFailureCard(status.lastOutcome as? SyncOutcome.Failure)
+                }
+            }
+        } else {
+            val lastAttemptText = formattedLastAttempt?.let {
+                stringResource(R.string.sync_last_attempt, it)
+            } ?: stringResource(R.string.sync_never_attempted)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                SyncGlyph(
+                    status = status,
+                    onClick = onSyncTap,
                 )
+                Spacer(Modifier.height(12.dp))
+                SyncStatusDetails(
+                    status = status,
+                    remaining = remaining,
+                    lastAttemptText = lastAttemptText,
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    enabled = !status.running && remaining <= 0,
+                    onClick = { coordinator.requestSync() },
+                ) {
+                    Text(stringResource(R.string.sync_manual))
+                }
+                SyncFailureCard(status.lastOutcome as? SyncOutcome.Failure)
             }
         }
+    }
+}
+
+@Composable
+private fun SyncStatusDetails(
+    status: SyncStatus,
+    remaining: Long,
+    lastAttemptText: String,
+) {
+    SyncStateLines(
+        status = status,
+        modifier = Modifier.fillMaxWidth(),
+        centered = true,
+        coolingDown = remaining > 0,
+    )
+    Spacer(Modifier.height(8.dp))
+    Text(
+        text = lastAttemptText,
+        style = MaterialTheme.typography.bodyLarge,
+        textAlign = TextAlign.Center,
+    )
+    Spacer(Modifier.height(12.dp))
+    // The cooldown line never leaves (0.0.6 housekeeping): "running"
+    // while an attempt is in flight, the timer while it runs, the
+    // manual-availability note otherwise.
+    Text(
+        text = syncCooldownLine(status, remaining),
+        style = MaterialTheme.typography.bodyLarge,
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun SyncFailureCard(failure: SyncOutcome.Failure?) {
+    // The failure detail appears and disappears with a failure; below the
+    // button in portrait it never interrupts the fixed text block above (0.0.6).
+    failure ?: return
+    Spacer(Modifier.height(12.dp))
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+        ),
+    ) {
+        Text(
+            text = failure.message,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(12.dp),
+        )
     }
 }
 

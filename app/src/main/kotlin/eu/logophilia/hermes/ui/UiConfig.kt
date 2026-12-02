@@ -12,8 +12,8 @@ object UiConfig {
 
     /**
      * How many Home "Recently retrieved" rows to show (§8): top-level items
-     * only, newest first. Three keeps the list to one short block under the
-     * category chips; raise or lower it here to taste.
+     * only, newest first. Five fits cleanly in both portrait and the
+     * three-column landscape layout; raise or lower it here to taste.
      */
-    const val HOME_RECENT_LIMIT = 3
+    const val HOME_RECENT_LIMIT = 5
 }

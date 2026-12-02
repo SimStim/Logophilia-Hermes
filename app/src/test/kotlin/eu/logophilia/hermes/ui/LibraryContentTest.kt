@@ -187,19 +187,20 @@ class LibraryContentTest {
     }
 
     @Test
-    fun `counts are books, albums, documents, and other items`() {
+    fun `counts match top-level Vault rows across all four categories`() {
         layout.createDirectories()
         File(layout.books, "B.epub").writeText("b")
         File(layout.books, "C.epub").writeText("c")
         File(layout.documents, "D.pdf").writeText("d")
         File(layout.music, "Some OST").mkdirs()
         File(layout.music, "Loose.opus").writeText("l")
+        File(layout.music, "Retired OST.hermes").writeText("${"a".repeat(64)}\nsync=off\n")
         File(layout.other, "X.bin").writeText("x")
 
         val counts = LibraryContent.counts(layout)
 
         assertEquals(2, counts.books)
-        assertEquals(1, counts.albums)
+        assertEquals(3, counts.albums)
         assertEquals(1, counts.documents)
         assertEquals(1, counts.other)
     }
@@ -236,21 +237,21 @@ class LibraryContentTest {
     }
 
     @Test
-    fun `recent defaults to the three newest items and the knob is overridable`() {
+    fun `recent defaults to the five newest items and the knob is overridable`() {
         layout.createDirectories()
-        repeat(5) { i ->
+        repeat(6) { i ->
             File(layout.books, "B$i.epub").apply {
                 writeText("b$i")
                 setLastModified((i + 1) * 1_000L)
             }
         }
 
-        // Three rows by default, newest first (§8 Home / UiConfig knob).
+        // Five rows by default, newest first (§8 Home / UiConfig knob).
         assertEquals(
-            listOf("B4.epub", "B3.epub", "B2.epub"),
+            listOf("B5.epub", "B4.epub", "B3.epub", "B2.epub", "B1.epub"),
             LibraryContent.recent(layout).map { it.second.name },
         )
-        assertEquals(5, LibraryContent.recent(layout, limit = 5).size)
+        assertEquals(3, LibraryContent.recent(layout, limit = 3).size)
     }
 
     @Test
