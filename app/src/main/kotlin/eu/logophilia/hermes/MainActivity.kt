@@ -25,7 +25,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // §4 trigger: application opened or returned to the foreground.
-        (application as HermesApplication).syncCoordinator.onForeground()
+        // §4 trigger: application opened — armed once per process (see
+        // SyncCoordinator.onOpen): later starts (overview, app switch,
+        // screen off/on, rotation) don't attempt again.
+        (application as HermesApplication).syncCoordinator.onOpen()
     }
 }

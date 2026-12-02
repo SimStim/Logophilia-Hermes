@@ -143,7 +143,7 @@ new version on a cold start (first install included).
 | `about_description` | A Logophilia companion app for easy access to the free loot. … (C) 2026 by Eduard Pech. | Popup description (static, ends with the copyright notice) |
 | `about_version` | [ %1$s ] | Popup version line |
 | `about_latest_features` | Latest features | Popup heading separating the static description from the release notes |
-| `about_release_notes` | New: in landscape, Home and Sync arrange into three columns so everything fits without scrolling, and the four category counts on Home are now buttons — Books, OSTs, Documents, Others — each opening that category at the top level of the Vault. Labels follow their counts (1 Book, 13 OSTs, 1 Document, 1 Other), up to five recently retrieved items are shown, and pages scroll in portrait when space is tight. | Popup block under that heading; rewritten every release (0.0.9 covers the landscape three-column layout and the Home count buttons) |
+| `about_release_notes` | New: rotating the phone, briefly switching apps or turning the screen off no longer starts a synchronization — no more brief 'Contacting server…' flicker, and the Sync button responds at once. Synchronization still runs when the app is opened, when the network returns, and via the Sync button. | Popup block under that heading; rewritten every release (drafted for 0.0.10: the once-per-process open trigger) |
 
 **Release workflow:** every release rewrites `about_release_notes` by hand
 and bumps `versionName` — the popup fires on the version change, so a

@@ -116,7 +116,7 @@ which supersedes [design outline.md](design%20outline.md)).
   ZIP extraction (ZIP Slip containment, entry/size limits), the engine's
   phases A–E as a transactional operation, network gate (validated unmetered
   only), five-minute cooldown persisted in SharedPreferences, single-flight,
-  Temp discipline, and the app wiring (coordinator, foreground and network
+  Temp discipline, and the app wiring (coordinator, open and network
   triggers). 50+ unit tests; live end-to-end sync against the real API
   including a real OST extraction (opt-in via `HERMES_LIVE_SYNC=full`).
 - **Milestone 4 — done.** UI (§8): Home (logo, Wi-Fi and sync indicators,

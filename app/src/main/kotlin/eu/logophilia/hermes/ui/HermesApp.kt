@@ -1011,7 +1011,7 @@ private fun LibraryScreen(
     // "Recently retrieved" tap asks us to reveal an item in a long list.
     val listState = rememberLazyListState()
     // §14: a synchronization can start while a ⋮ menu is open — the §4
-    // foreground/network triggers fire independently of the Vault. Close it
+    // open/network triggers fire independently of the Vault. Close it
     // the instant a run begins; combined with `expanded = ... && !busy` and
     // the disabled menu items below, no action stays tappable mid-sync, so
     // a retrieval can never be cancelled while the engine is in flight.

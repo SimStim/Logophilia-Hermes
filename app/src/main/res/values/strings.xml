@@ -166,5 +166,5 @@
     <string name="about_description">A Logophilia companion app for easy access to the free loot. Conveniently hands over files to your media apps. Not a persistent vault. (C) 2026 by Eduard Pech.</string>
     <string name="about_version">[ %1$s ]</string>
     <string name="about_latest_features">Latest features</string>
-    <string name="about_release_notes">New: in landscape, Home and Sync arrange into three columns so everything fits without scrolling, and the four category counts on Home are now buttons — Books, OSTs, Documents, Others — each opening that category at the top level of the Vault. Labels follow their counts (1 Book, 13 OSTs, 1 Document, 1 Other), up to five recently retrieved items are shown, and pages scroll in portrait when space is tight.</string>
+    <string name="about_release_notes">New: rotating the phone, briefly switching apps or turning the screen off no longer starts a synchronization — no more brief 'Contacting server…' flicker, and the Sync button responds at once. Synchronization still runs when the app is opened, when the network returns, and via the Sync button.</string>
 </resources>

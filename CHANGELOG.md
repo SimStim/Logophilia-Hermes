@@ -4,6 +4,22 @@ All notable changes to **Logophilia Hermes**. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/). The 0.0.9 release below
 ships the **0.0.8 → 0.0.9** update; single modifications are not released.
 
+## Upcoming (0.0.10)
+
+### Added
+
+- **Calmer UX and reduced latency on return (§4).** The application-open
+  trigger now fires once per process: rotating the device, returning from
+  the overview or another application, or turning the screen off and on no
+  longer starts a synchronization attempt. Those transitions used to flash
+  the blue "Contacting server…" state and, outside the cooldown, run a real
+  attempt — flipping the state heading, re-reading the Vault on every phase
+  signal and swallowing an immediate manual Sync tap (single-flight). The
+  app now stays quiet through those transitions and the manual Sync button
+  is effective the moment you return. A process killed in the background
+  relaunches armed, so a relaunch still counts as an open; the
+  network-availability and manual triggers are unchanged.
+
 ## 0.0.9 — 2026-12-01
 
 ### Added

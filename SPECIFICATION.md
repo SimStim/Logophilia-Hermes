@@ -1,7 +1,11 @@
 # Logophilia Hermes — Specification
 
-**Version 2.8 — 2026-12-01.** Supersedes `design outline.md`,
-which is kept for reference only and will be abandoned. v2.8 turns the four
+**Version 2.9 — 2026-12-02 (upcoming, 0.0.10).** Supersedes `design outline.md`,
+which is kept for reference only and will be abandoned. v2.9 narrows the §4
+application-open trigger to once per process: returning from the overview or
+another app, a screen off/on, or a rotation no longer attempts — only a
+process relaunch does — and corrects §3: the API applies no rate limiting.
+v2.8 turns the four
 category counts on Home into buttons opening the Vault, restores
 `HOME_RECENT_LIMIT` to five rows, makes
 portrait Home and Sync vertically scrollable, and arranges both screens into
@@ -151,9 +155,8 @@ request.
   by the server today), both added by a single OkHttp interceptor.
 - The client declares what it is instead of impersonating the website: no
   `Origin`, `Referer`, or browser-like `User-Agent` is ever sent.
-- Authentication and rate limiting are unchanged: `X-Api-key` is still
-  required with every request (§3 Authentication), and exempted requests
-  remain rate-limited.
+- Authentication is unchanged: `X-Api-key` is still required with every
+  request (§3 Authentication). The API applies no rate limiting.
 - Fail-safe: a missing or misspelled marker reverts to the old behavior —
   the API answers `403`, which the app reports as a plain authentication
   failure. No partial states.
@@ -206,8 +209,6 @@ channel (§3.5): a response to a retired app key additionally carries the
 current key under the `usha` property. Like all endpoints it requires the
 API key. It is not a synchronization attempt and does not affect the
 cooldown (§4).
-
-Rate limiting applies to POST endpoints only; the app uses none.
 
 ### Manifest validation (Phase A)
 
@@ -262,10 +263,15 @@ greet-first + wait/restart cycle is all the self-healing there is.
 
 Synchronization is attempted:
 
-- When the application is opened.
-- When the application returns to the foreground.
+- When the application is opened — once per process: returning from the
+  overview or another app, turning the screen off and on, or a rotation
+  (which recreates the activity, not the process) does not attempt again. A
+  process killed in the background relaunches armed, so a relaunch reads as
+  an open.
 - When a qualifying network (§ Network gate) becomes available while the
   application is running.
+- Manually, by the user — obeying the same five-minute cooldown
+  (§ Five-minute cooldown).
 
 No periodic background synchronization. No polling; connectivity changes are
 detected through Android's native callbacks.
@@ -301,7 +307,6 @@ reason does not matter: the API gets at least five minutes of breathing
 room. The cooldown exists to protect the server (e.g. after a restart) from
 request stampedes, not to police users.
 
-Manual synchronization, if triggered by the user, obeys the same cooldown.
 Simultaneous lifecycle and connectivity events must never start concurrent
 synchronization operations (single-flight).
 

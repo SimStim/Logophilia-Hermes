@@ -30,7 +30,9 @@ data class SyncStatus(
  * server on the §4 trigger events, and exposes [SyncStatus] and the Wi-Fi
  * indicator state. Implements the §4 triggers:
  *
- * - application opened or returned to the foreground (§4 Triggers),
+ * - application opened, once per process: returning from the overview or
+ *   another app, a screen off/on, or a rotation (which recreates the
+ *   activity, not the process) does not attempt again (§4 Triggers),
  * - a network became available while the application is running (§4),
  * - manual synchronization, which obeys the same cooldown (§4).
  *
@@ -67,8 +69,21 @@ class SyncCoordinator(
         }
     }
 
-    /** §4 trigger: application opened or returned to the foreground. */
-    fun onForeground() = request()
+    /**
+     * §4: the application-open trigger is armed once per process. Returning
+     * from the overview or another app, a screen off/on, or a rotation —
+     * which recreates the activity, not the process — must not attempt
+     * again; a process killed in the background relaunches armed, so a
+     * relaunch reads as an open.
+     */
+    private var openTriggerArmed = true
+
+    /** §4 trigger: application opened, once per process (see [openTriggerArmed]). */
+    fun onOpen() {
+        if (!openTriggerArmed) return
+        openTriggerArmed = false
+        request()
+    }
 
     /** §4 trigger: a qualifying network became available while running. */
     fun onNetworkAvailable() = request()
