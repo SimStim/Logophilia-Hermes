@@ -138,7 +138,7 @@ new version on a cold start (first install included).
 | `about_description` | A Logophilia companion app for easy access to the free loot. … (C) 2026 by Eduard Pech. | Popup description (static, ends with the copyright notice) |
 | `about_version` | [ %1$s ] | Popup version line |
 | `about_latest_features` | Latest features | Popup heading separating the static description from the release notes |
-| `about_release_notes` | Home is calmer: three recently retrieved items, and a tap takes you to the right spot in the Vault… Actions now answer back… And marked retrievals can be undone… | Popup block under that heading; rewritten every release (0.0.7 covers the calmer Home and reveal, the visual feedback for actions, and cancellation/undo of marked retrievals) |
+| `about_release_notes` | Fixed a visual glitch in the Vault: changing a highlighted row through its menu… now clears the highlight marker right away, so the grey or cobalt text is visible immediately. | Popup block under that heading; rewritten every release (0.0.8 covers the Vault highlight marker fix) |
 
 **Release workflow:** every release rewrites `about_release_notes` by hand
 and bumps `versionName` — the popup fires on the version change, so a

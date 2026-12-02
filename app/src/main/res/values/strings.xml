@@ -149,5 +149,5 @@
     <string name="about_description">A Logophilia companion app for easy access to the free loot. Conveniently hands over files to your media apps. Not a persistent vault. (C) 2026 by Eduard Pech.</string>
     <string name="about_version">[ %1$s ]</string>
     <string name="about_latest_features">Latest features</string>
-    <string name="about_release_notes">Home is calmer: three recently retrieved items, and a tap takes you to the right spot in the Vault. Actions now answer back — a marked item turns cobalt when you ask for a retrieval, and the row you came for is highlighted. And marked retrievals can be undone: the same menu cancels the request before the next sync.</string>
+    <string name="about_release_notes">Fixed a visual glitch in the Vault: changing a highlighted row through its menu (Remove, Retrieve or Cancel retrieval) now clears the highlight marker right away, so the grey or cobalt text is visible immediately.</string>
 </resources>

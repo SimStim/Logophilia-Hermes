@@ -211,7 +211,7 @@ which supersedes [design outline.md](design%20outline.md)).
   then restores the greyed, off-marked tombstone. The `⋮` menu is disabled
   throughout a synchronization. Legacy `.hash` metadata is converted after a
   successful sync.
-- **Home recents (spec v2.6).** At most three "Recently retrieved" rows,
+- **Home recents (spec v2.7).** At most three "Recently retrieved" rows,
   tunable through `HOME_RECENT_LIMIT` in `ui/UiConfig.kt`; tapping one always
   opens the Vault at its category's top level, so a music album no longer
   lands straight in its track list. The tapped row is scrolled into view and

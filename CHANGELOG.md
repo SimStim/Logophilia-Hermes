@@ -1,10 +1,10 @@
 # Changelog
 
 All notable changes to **Logophilia Hermes**. Format loosely follows
-[Keep a Changelog](https://keepachangelog.com/). The 0.0.7 release below
-ships the **0.0.6 → 0.0.7** update; single modifications are not released.
+[Keep a Changelog](https://keepachangelog.com/). The 0.0.8 release below
+ships the **0.0.7 → 0.0.8** update; single modifications are not released.
 
-## Upcoming (0.0.8)
+## 0.0.8 — 2026-12-01
 
 ### Fixed
 

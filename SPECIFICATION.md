@@ -1,6 +1,6 @@
 # Logophilia Hermes — Specification
 
-**Version 2.7 — 2026-11-29 (upcoming, 0.0.8).** Supersedes `design outline.md`,
+**Version 2.7 — 2026-12-01.** Supersedes `design outline.md`,
 which is kept for reference only and will be abandoned. v2.7 clears the
 one-time Vault reveal marker as soon as the revealed row's storage state
 changes (Remove confirmed, Retrieve or Cancel retrieval), so its new grey or
