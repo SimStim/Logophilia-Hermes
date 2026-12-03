@@ -155,6 +155,12 @@ and bumps `versionName` — the popup fires on the version change, so a
 forgotten bump means no popup (and the same reason makes some installers
 reject an unchanged build over an installed one).
 
+Cutting a release never touches the emulator: **no `installDebug`, no
+emulator relaunch** — the user verifies the popup and the update on their
+physical device. Release verification is static only: full unit test
+suite, `assembleRelease`, `apksigner verify`, `aapt2 dump badging`, APK
+copy + sha256. (Established at the 0.0.10 release, 2026-12-02.)
+
 ### Export to user storage (§13) and storage control (§14)
 
 | Name | Value | Where it appears |
