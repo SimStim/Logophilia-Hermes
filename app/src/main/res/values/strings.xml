@@ -166,5 +166,5 @@
     <string name="about_description">A Logophilia companion app for easy access to the free loot. Conveniently hands over files to your media apps. Not a persistent vault. (C) 2026 by Eduard Pech.</string>
     <string name="about_version">[ %1$s ]</string>
     <string name="about_latest_features">Latest features</string>
-    <string name="about_release_notes">New: rotating the phone, briefly switching apps or turning the screen off no longer starts a synchronization — no more brief 'Contacting server…' flicker, and the Sync button responds at once. Synchronization still runs when the app is opened, when the network returns, and via the Sync button.</string>
+    <string name="about_release_notes">(1) Calmer and more responsive: rotating the phone, briefly switching apps or turning the screen off and on no longer starts a synchronization, so the manual Sync button responds at once. (2) Fixed: the highlight marker shown after tapping a recently retrieved file no longer disappears when the phone is rotated. (3) On the Sync page, a failed synchronization colors the last attempt line red.</string>
 </resources>

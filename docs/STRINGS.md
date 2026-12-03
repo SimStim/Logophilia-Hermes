@@ -12,6 +12,11 @@ with where it appears, so wording can be tuned by hand without a session.
      selector and as the pattern argument (see `quantityString` in
      `HermesApp.kt`).
    - `…` is a real ellipsis character; keep it.
+   - No characters that need escaping: apostrophes, quotes and backslashes
+     are banned from every string (SPECIFICATION.md §8). A raw apostrophe
+     fails the build with a confusing resource error at a neighboring line;
+     set a term off by capitalization instead (the exact label the UI
+     shows), or italics where a view renders rich text (none do today).
 2. Build and install onto a connected device/emulator:
 
    ```sh
@@ -96,8 +101,8 @@ different signing identity.
 | `sync_count_updated` (plurals) | 1 updated / %d updated | Count line, visible in every state (see `sync_count_new`, 0.0.6) |
 | `sync_count_removed` (plurals) | 1 retired / %d retired | Count line, visible in every state (see `sync_count_new`, 0.0.6) |
 | `sync_state_failure` | Sync failed | After a failed attempt (details in the error card below the Sync button) |
-| `sync_last_attempt` | Last attempt: %1$s | Sync page (portrait), timestamp of the last attempt |
-| `sync_last_attempt_label` | Last attempt | Sync page (landscape column 3), heading above the timestamp |
+| `sync_last_attempt` | Last attempt: %1$s | Sync page (portrait), timestamp of the last attempt — reads in the failure red while the current process's last attempt failed (§8) |
+| `sync_last_attempt_label` | Last attempt | Sync page (landscape column 3), heading above the timestamp (which reads in the failure red on failure, §8) |
 | `sync_never_attempted` | Never synced | Sync page before any attempt |
 | `sync_cooldown` | Next attempt available in %1$s | Sync page (portrait) and popup while the cooldown runs (`%1$s` = m:ss); the line never disappears (0.0.6) |
 | `sync_manual_running` | Manual synchronization running. | The cooldown line's text (portrait and popup) while an attempt is in flight (0.0.6) |
@@ -143,7 +148,7 @@ new version on a cold start (first install included).
 | `about_description` | A Logophilia companion app for easy access to the free loot. … (C) 2026 by Eduard Pech. | Popup description (static, ends with the copyright notice) |
 | `about_version` | [ %1$s ] | Popup version line |
 | `about_latest_features` | Latest features | Popup heading separating the static description from the release notes |
-| `about_release_notes` | New: rotating the phone, briefly switching apps or turning the screen off no longer starts a synchronization — no more brief 'Contacting server…' flicker, and the Sync button responds at once. Synchronization still runs when the app is opened, when the network returns, and via the Sync button. | Popup block under that heading; rewritten every release (drafted for 0.0.10: the once-per-process open trigger) |
+| `about_release_notes` | (1) Calmer and more responsive: rotating the phone, briefly switching apps or turning the screen off and on no longer starts a synchronization, so the manual Sync button responds at once. (2) Fixed: the highlight marker shown after tapping a recently retrieved file no longer disappears when the phone is rotated. (3) On the Sync page, a failed synchronization colors the last attempt line red. | Popup block under that heading; rewritten every release (0.0.10: the once-per-process open trigger, the rotation-surviving reveal marker, the red failure timestamp) |
 
 **Release workflow:** every release rewrites `about_release_notes` by hand
 and bumps `versionName` — the popup fires on the version change, so a

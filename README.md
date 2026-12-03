@@ -225,3 +225,13 @@ which supersedes [design outline.md](design%20outline.md)).
   mark back. Both Home and Sync scroll when vertical space is tight and
   arrange into three columns in landscape so all five recents and all sync
   details stay visible without scrolling.
+- **Release 0.0.10 polish (spec v2.9–v2.11).** The application-open trigger
+  fires once per process: rotating the phone, returning from the overview
+  or another app, or turning the screen off and on no longer starts a
+  synchronization, so the manual Sync button is effective the moment you
+  return. The one-time Vault reveal marker survives a rotation (still
+  cleared by every navigation away or confirmed storage-state change), and
+  while the last attempt of the current session failed, the Sync page's
+  "Last attempt" line reads in the same failure red as the symbol.
+  User-facing copy may no longer contain characters that need escaping —
+  phrases are set off by capitalization instead (§8).

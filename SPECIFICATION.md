@@ -1,7 +1,12 @@
 # Logophilia Hermes — Specification
 
-**Version 2.9 — 2026-12-02 (upcoming, 0.0.10).** Supersedes `design outline.md`,
-which is kept for reference only and will be abandoned. v2.9 narrows the §4
+**Version 2.11 — 2026-12-02.** Supersedes `design outline.md`,
+which is kept for reference only and will be abandoned. v2.11 colors the Sync
+page's "Last attempt" line in the failure red while the current process's
+last attempt failed — in-memory, like every sync status. v2.10 bans every
+character that needs escaping (apostrophes, quotes, backslashes) from
+strings.xml copy — terms are set off by capitalization instead, and italics
+are only available where a view actually renders rich text. v2.9 narrows the §4
 application-open trigger to once per process: returning from the overview or
 another app, a screen off/on, or a rotation no longer attempts — only a
 process relaunch does — and corrects §3: the API applies no rate limiting.
@@ -572,7 +577,12 @@ tight, and landscape (`maxWidth > maxHeight && maxWidth >= 480.dp`) uses three
 vertically-scrollable columns: the synchronization symbol and Sync button on
 the left, the state heading and new/updated/retired counts in the middle, and
 "Last attempt" (timestamp on line 2), "Manual sync" (status/countdown on line 2)
-and any failure card on the right.
+and any failure card on the right. While the last attempt of the current
+process failed, the "Last attempt" line and its timestamp read in the
+failure red — the same `colorScheme.error` the symbol turns — so the
+outcome is visible at a glance; like every sync status this is in-memory
+(§2), so a restart returns the line to the default ink until the next
+attempt.
 
 ### The info popup (replaces About/Settings)
 
@@ -657,6 +667,14 @@ All user-facing strings live in `res/values/strings.xml` — including short
 words like "New", "Updated", "Removed" and the category labels. Counts use
 ICU `<plurals>` ("1 document" vs "N documents"). The string inventory and
 the editing workflow are documented in `docs/STRINGS.md`.
+
+Copy never contains a character that needs escaping — no apostrophes, no
+quotation marks, no backslashes: a raw one fails the resource build (aapt2
+reports "Invalid unicode escape sequence" against a neighboring line), and
+an escaped one (`\'`) defeats hand editing. Terms are set off by
+capitalization alone — the exact label as the UI renders it (Contacting
+server…) — never by quotes; italics are only possible where a view
+actually renders rich text, which none do today.
 
 ## 9. Error handling and reliability
 

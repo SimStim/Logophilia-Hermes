@@ -4,7 +4,7 @@ All notable changes to **Logophilia Hermes**. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/). The 0.0.9 release below
 ships the **0.0.8 → 0.0.9** update; single modifications are not released.
 
-## Upcoming (0.0.10)
+## 0.0.10 — 2026-12-02
 
 ### Added
 
@@ -19,6 +19,23 @@ ships the **0.0.8 → 0.0.9** update; single modifications are not released.
   is effective the moment you return. A process killed in the background
   relaunches armed, so a relaunch still counts as an open; the
   network-availability and manual triggers are unchanged.
+
+### Changed
+
+- **The one-time Vault reveal marker survives a rotation (§8).** Turning the
+  phone or otherwise changing the aspect ratio used to clear the marker on
+  the row revealed from a Home "Recently retrieved" tap; it now persists
+  across the activity recreation and the row is scrolled back into view.
+  Nothing else changes: every navigation away — another category, a folder
+  level, a tab switch — and every confirmed storage-state change on the row
+  still clears it at once, and tapping the Home recent again re-reveals it.
+
+- **A failed attempt colors the timestamp (§8).** While the last attempt of
+  the current session failed, the "Last attempt" line on the Sync page reads
+  in the same failure red as the symbol, so the outcome is visible at a
+  glance right next to the time. The red follows the session — like the
+  failure card, it clears when the process restarts — while the timestamp
+  itself stays persisted exactly as before.
 
 ## 0.0.9 — 2026-12-01
 

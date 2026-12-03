@@ -155,9 +155,12 @@ fun HermesApp(
     // Home and the Vault's own folder taps share one browse level.
     var libraryBrowse by remember { mutableStateOf<LibraryItem.FolderItem?>(null) }
     // §8: the Home recent tapped last, revealed and marked in the Vault until
-    // the user navigates away. Plain `remember`: the marker is one-time and
-    // intentionally does not survive a rotation or a process restart.
-    var revealedItem by remember { mutableStateOf<String?>(null) }
+    // the user navigates away. `rememberSaveable`: a rotation recreates the
+    // activity, and the marker should survive that untouched (the reveal
+    // re-scroll then brings the marked row back into view). Still one-time
+    // in the spec's sense — every navigation away below clears it — and a
+    // process death only restores it alongside the rest of the saved state.
+    var revealedItem by rememberSaveable { mutableStateOf<String?>(null) }
     // §8: a storage-state change repaints the row (grey off / cobalt pending),
     // so the one-time reveal marker on that same row must go — otherwise its
     // container background and ink keep masking the new colors. Only called
@@ -1405,6 +1408,7 @@ private fun SyncScreen(
                         text = formattedLastAttempt ?: stringResource(R.string.sync_never_attempted),
                         style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center,
+                        color = lastAttemptInk(status),
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
@@ -1463,6 +1467,19 @@ private fun SyncScreen(
     }
 }
 
+/**
+ * The ink of the "Last attempt" line (§8): the theme's default, but the
+ * failure red — the same `colorScheme.error` the glyph turns — while the
+ * current process's last outcome is a failure. In-memory like every sync
+ * status (§2): the persisted timestamp cannot tell outcomes apart, so after
+ * a restart the line returns to the default ink until the next attempt
+ * (0.0.10: deliberate scope; persisted outcomes are future work).
+ */
+@Composable
+private fun lastAttemptInk(status: SyncStatus): Color =
+    if (status.lastOutcome is SyncOutcome.Failure) MaterialTheme.colorScheme.error
+    else Color.Unspecified
+
 @Composable
 private fun SyncStatusDetails(
     status: SyncStatus,
@@ -1480,6 +1497,7 @@ private fun SyncStatusDetails(
         text = lastAttemptText,
         style = MaterialTheme.typography.bodyLarge,
         textAlign = TextAlign.Center,
+        color = lastAttemptInk(status),
     )
     Spacer(Modifier.height(12.dp))
     // The cooldown line never leaves (0.0.6 housekeeping): "running"
