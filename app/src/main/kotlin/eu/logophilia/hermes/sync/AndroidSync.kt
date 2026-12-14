@@ -27,6 +27,10 @@ class SharedPreferencesSyncStore(context: Context) : SyncStore {
         prefs.edit().putLong(KEY_LAST_SYNC_ATTEMPT, millis).apply()
     }
 
+    override fun clearLastSyncAttempt() {
+        prefs.edit().remove(KEY_LAST_SYNC_ATTEMPT).apply()
+    }
+
     override fun attemptRecord(): SyncAttemptRecord? =
         prefs.getString(KEY_ATTEMPT_RECORD, null)?.let(SyncRecordCodec::decode)
 

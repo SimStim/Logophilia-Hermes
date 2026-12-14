@@ -181,6 +181,9 @@ class SyncLiveTest {
         override fun writeLastSyncAttempt(millis: Long) {
             last = millis
         }
+        override fun clearLastSyncAttempt() {
+            last = null
+        }
         override fun attemptRecord(): SyncAttemptRecord? = record
         override fun writeAttemptRecord(record: SyncAttemptRecord) {
             this.record = record

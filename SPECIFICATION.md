@@ -328,6 +328,18 @@ reason does not matter: the API gets at least five minutes of breathing
 room. The cooldown exists to protect the server (e.g. after a restart) from
 request stampedes, not to police users.
 
+One exception: when the application starts and the stored version marker
+differs from the running version — an update, or a first install where
+there is nothing to clear — the persisted timestamp is cleared once. The
+first start of a new version therefore verifies the vault against the
+server immediately, even if the previous version finished an attempt
+moments earlier. An installation upgraded from a build that predates the
+journal is recognized by the empty journal plus the surviving legacy
+timestamp, even when the version marker already matches. The journal is
+left intact; the verification itself writes
+the new record and restarts the cooldown. A manifest match that requires no
+downloads is a normal success: the vault is complete and exportable.
+
 Simultaneous lifecycle and connectivity events must never start concurrent
 synchronization operations (single-flight).
 

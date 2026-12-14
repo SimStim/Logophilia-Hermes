@@ -109,6 +109,9 @@ class SyncEngineTest {
             last = millis
             writes++
         }
+        override fun clearLastSyncAttempt() {
+            last = null
+        }
         override fun attemptRecord(): SyncAttemptRecord? = record
         override fun writeAttemptRecord(record: SyncAttemptRecord) {
             this.record = record
@@ -620,6 +623,41 @@ class SyncEngineTest {
         assertNull(record.message)
         assertEquals(now, store.last)
         assertEquals(now, store.lastSuccess)
+    }
+
+    @Test
+    fun `a manifest match with nothing to transfer still records a success`() {
+        layout = before()
+        val book = FakeEntry("Book.epub", bytes("book"))
+        val client = FakeClient(book)
+        assertTrue(engine(client).attempt() is SyncOutcome.Success)
+        advancePastCooldown()
+
+        // The vault already matches the manifest: no file needs transfer,
+        // yet the attempt is a full success (the update-verification case).
+        val outcome = engine(client).attempt()
+
+        assertEquals(SyncOutcome.Success(added = 0, updated = 0, removed = 0), outcome)
+        val record = store.records.last()
+        assertEquals(SyncResult.SUCCESS, record.result)
+        assertEquals(0, record.added)
+        assertEquals(0, record.updated)
+        assertEquals(0, record.removed)
+        assertEquals(now, store.last)
+        assertEquals(now, store.lastSuccess)
+    }
+
+    @Test
+    fun `clearing the cooldown permits an immediate attempt`() {
+        layout = before()
+        val book = FakeEntry("Book.epub", bytes("book"))
+        val client = FakeClient(book)
+        assertTrue(engine(client).attempt() is SyncOutcome.Success)
+        // Still inside the five-minute window (§4): without the clear this
+        // is CoolingDown, the state an upgraded installation used to inherit.
+        store.clearLastSyncAttempt()
+
+        assertTrue(engine(client).attempt() is SyncOutcome.Success)
     }
 
     @Test

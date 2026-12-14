@@ -243,4 +243,6 @@ which supersedes [design outline.md](design%20outline.md)).
   whether the vault is complete enough to export, live file progress, the
   error and the last success — that survives a restart; while the last
   attempt failed, the bottom-navigation Sync symbol turns red. Sync
-  timestamps follow the device locale and 12/24-hour setting.
+  timestamps follow the device locale and 12/24-hour setting. After an
+  update, the app clears the old cooldown so the first start verifies the
+  vault at once instead of reporting it as never synchronized.

@@ -59,11 +59,27 @@ class HermesApplication : Application() {
         // — an upgrade, or the absent marker of a first install — writes the
         // current version and flags the popup for this process's UI.
         val aboutPrefs = getSharedPreferences(ABOUT_PREFS_NAME, Context.MODE_PRIVATE)
-        if (aboutPrefs.getString(KEY_SHOWN_VERSION, null) != BuildConfig.VERSION_NAME) {
+        val versionChanged =
+            aboutPrefs.getString(KEY_SHOWN_VERSION, null) != BuildConfig.VERSION_NAME
+        if (versionChanged) {
             aboutPrefs.edit()
                 .putString(KEY_SHOWN_VERSION, BuildConfig.VERSION_NAME)
                 .apply()
             showAboutPopupOnStart = true
+        }
+        // §4: an upgrade drops the persisted cooldown once, so the first
+        // start of this version verifies the vault against the server at
+        // once instead of inheriting a cooldown that the previous version
+        // started. The journal is left alone. The second condition covers an
+        // installation upgraded from a build that predates the journal when
+        // the version marker already matches — without it, a rebuilt
+        // same-version artifact would not trigger the check on that device.
+        val syncStore = SharedPreferencesSyncStore(this)
+        if (
+            versionChanged ||
+            (syncStore.attemptRecord() == null && syncStore.lastSyncAttemptMillis() != null)
+        ) {
+            syncStore.clearLastSyncAttempt()
         }
         // §4 trigger: a qualifying network becomes available while the
         // application is running. The engine's gate and cooldown decide

@@ -17,6 +17,13 @@ interface SyncStore {
 
     fun writeLastSyncAttempt(millis: Long)
 
+    /**
+     * §4: clears the persisted cooldown so the first start of a new version
+     * verifies the vault at once (an update reset). The journal itself is
+     * left intact.
+     */
+    fun clearLastSyncAttempt()
+
     /** The last attempt, or null before the first one and after a cleared store. */
     fun attemptRecord(): SyncAttemptRecord?
 

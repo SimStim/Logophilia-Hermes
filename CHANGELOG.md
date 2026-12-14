@@ -38,6 +38,15 @@ ships the **0.0.10 → 0.1.0** update; single modifications are not released.
   stays on Home's Wi-Fi symbol, and every main body line in the popup uses
   the same body text size.
 
+### Fixed
+
+- **An update no longer reports a complete vault as never synchronized
+  (§4, §8).** The persisted cooldown used to survive a version change, so
+  the first start of 0.1.0 could skip its manifest check and the new journal
+  had nothing to show. A version change now clears the cooldown once; the
+  first start verifies the vault immediately, and a manifest match that
+  requires no downloads records a normal success.
+
 ## 0.0.10 — 2026-12-02
 
 ### Added
