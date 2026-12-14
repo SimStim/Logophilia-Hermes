@@ -101,10 +101,22 @@ class SyncEngineTest {
     private class FakeStore : SyncStore {
         var last: Long? = null
         var writes = 0
+        var lastSuccess: Long? = null
+        var record: SyncAttemptRecord? = null
+        val records = mutableListOf<SyncAttemptRecord>()
         override fun lastSyncAttemptMillis(): Long? = last
         override fun writeLastSyncAttempt(millis: Long) {
             last = millis
             writes++
+        }
+        override fun attemptRecord(): SyncAttemptRecord? = record
+        override fun writeAttemptRecord(record: SyncAttemptRecord) {
+            this.record = record
+            records += record
+        }
+        override fun lastSuccessMillis(): Long? = lastSuccess
+        override fun writeLastSuccess(millis: Long) {
+            lastSuccess = millis
         }
     }
 
@@ -583,6 +595,118 @@ class SyncEngineTest {
 
         assertEquals(SyncOutcome.Skipped.NoQualifyingNetwork, outcome)
         assertTrue(phases.isEmpty())
+    }
+
+    @Test
+    fun `a successful attempt persists its completion record and last success`() {
+        layout = before()
+        val book = FakeEntry("Book.epub", bytes("book"))
+        val track = FakeEntry("Track.opus", bytes("audio"))
+
+        val outcome = engine(FakeClient(book, track)).attempt()
+
+        assertEquals(SyncOutcome.Success(added = 2, updated = 0, removed = 0), outcome)
+        // The start record is written first, then the finished one:
+        assertEquals(2, store.records.size)
+        assertNull(store.records.first().finishedAtMillis)
+        assertNull(store.records.first().result)
+        val record = store.records.last()
+        assertEquals(now, record.startedAtMillis)
+        assertEquals(now, record.finishedAtMillis)
+        assertEquals(SyncResult.SUCCESS, record.result)
+        assertEquals(2, record.added)
+        assertEquals(0, record.updated)
+        assertEquals(0, record.removed)
+        assertNull(record.message)
+        assertEquals(now, store.last)
+        assertEquals(now, store.lastSuccess)
+    }
+
+    @Test
+    fun `a failed attempt persists its failure and keeps the last success`() {
+        layout = before()
+        val book = FakeEntry("Book.epub", bytes("book"))
+        val client = FakeClient(book)
+        assertTrue(engine(client).attempt() is SyncOutcome.Success)
+        val firstSuccess = store.lastSuccess
+        advancePastCooldown()
+
+        client.manifestFailure = ManifestException("corrupted body")
+        val outcome = engine(client).attempt()
+
+        assertTrue("expected Failure, got $outcome", outcome is SyncOutcome.Failure)
+        val record = store.records.last()
+        assertEquals(SyncResult.FAILURE, record.result)
+        assertEquals(now, record.startedAtMillis)
+        assertEquals(now, record.finishedAtMillis)
+        assertEquals("ManifestException API failure: corrupted body", record.message)
+        // A failure never overwrites the last successful time:
+        assertEquals(firstSuccess, store.lastSuccess)
+    }
+
+    @Test
+    fun `progress reports every required file in download order`() {
+        layout = before()
+        // Smallest-first (§5 Phase C): the progress order follows the
+        // download order, not the manifest order.
+        val big = FakeEntry("Big.zip", zipBytes("album/track.opus" to "b".repeat(500)))
+        val medium = FakeEntry("Medium.pdf", bytes("m".repeat(50)))
+        val small = FakeEntry("Small.txt", bytes("s"))
+        val engine = engine(FakeClient(big, medium, small))
+        val progress = mutableListOf<SyncProgress>()
+        engine.progressListener = { progress += it }
+
+        engine.attempt()
+
+        assertEquals(
+            listOf(
+                SyncProgress(done = 0, total = 3),
+                SyncProgress(done = 0, total = 3, current = "Small.txt"),
+                SyncProgress(done = 1, total = 3, current = "Medium.pdf"),
+                SyncProgress(done = 2, total = 3, current = "Big.zip"),
+                SyncProgress(done = 3, total = 3),
+            ),
+            progress,
+        )
+    }
+
+    @Test
+    fun `the progress total counts only files that need transfer`() {
+        layout = before()
+        val book = FakeEntry("Book.epub", bytes("book"))
+        assertTrue(engine(FakeClient(book)).attempt() is SyncOutcome.Success)
+        advancePastCooldown()
+        val progress = mutableListOf<SyncProgress>()
+        val engine = engine(FakeClient(book))
+        engine.progressListener = { progress += it }
+
+        engine.attempt()
+
+        // Nothing is current, so the plan is empty — no file is announced.
+        assertEquals(
+            listOf(SyncProgress(done = 0, total = 0), SyncProgress(done = 0, total = 0)),
+            progress,
+        )
+    }
+
+    @Test
+    fun `a skipped attempt leaves the persisted record untouched`() {
+        layout = before()
+        val record = SyncAttemptRecord(
+            startedAtMillis = 123,
+            finishedAtMillis = 456,
+            result = SyncResult.SUCCESS,
+            added = 1,
+        )
+        store.record = record
+        store.records += record
+        val client = FakeClient(FakeEntry("Book.epub", bytes("book")))
+
+        val outcome = engine(client, gate = { false }).attempt()
+
+        assertEquals(SyncOutcome.Skipped.NoQualifyingNetwork, outcome)
+        assertEquals(listOf(record), store.records)
+        assertEquals(record, store.record)
     }
 
     @Test

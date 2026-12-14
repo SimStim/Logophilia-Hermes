@@ -17,12 +17,18 @@ enum class WifiIndicator { NEUTRAL, RED, AMBER, GREEN }
 
 /**
  * Observable synchronization status, shown by the Sync screen and the status
- * indicators (§8). Only in-memory state: sync status is never persisted (§2).
+ * indicators (§8). The live fields ([running], [phase], [progress]) are
+ * in-memory; the last attempt ([attempt]) and the last success
+ * ([lastSuccessAtMillis]) are seeded from the persisted journal at process
+ * start and then updated in place (SPECIFICATION.md §2, §8).
  */
 data class SyncStatus(
     val running: Boolean = false,
     val phase: SyncPhase? = null,
     val lastOutcome: SyncOutcome? = null,
+    val attempt: SyncAttemptRecord? = null,
+    val progress: SyncProgress? = null,
+    val lastSuccessAtMillis: Long? = null,
 )
 
 /**
@@ -64,8 +70,26 @@ class SyncCoordinator(
     val wifiDetail: StateFlow<GreetingResult?> = mutableWifiDetail.asStateFlow()
 
     init {
+        // §8: the last attempt and the last success survive a restart. An
+        // unfinished record left by a killed process is reported as a failed
+        // attempt — the vault may be incomplete — without touching the
+        // cooldown timestamp (§4).
+        val stored = engine.lastAttemptRecord()?.normalized()
+        mutableStatus.value = SyncStatus(
+            lastOutcome = stored?.toOutcome(),
+            attempt = stored,
+            lastSuccessAtMillis = engine.lastSuccessMillis(),
+        )
         engine.phaseListener = { phase ->
-            mutableStatus.value = mutableStatus.value.copy(phase = phase)
+            mutableStatus.update { it.copy(phase = phase) }
+        }
+        engine.progressListener = { progress ->
+            mutableStatus.update { it.copy(progress = progress) }
+        }
+        engine.recordListener = { record ->
+            // Fired at the start and again at the end of a real attempt; a
+            // skipped request never fires, so the previous record stays.
+            mutableStatus.update { it.copy(attempt = record) }
         }
     }
 
@@ -109,7 +133,11 @@ class SyncCoordinator(
             if (current.running) {
                 current
             } else {
-                current.copy(running = true, phase = SyncPhase.MANIFEST_REQUESTED)
+                current.copy(
+                    running = true,
+                    phase = SyncPhase.MANIFEST_REQUESTED,
+                    progress = null,
+                )
             }
         }
         executor.execute {
@@ -123,17 +151,23 @@ class SyncCoordinator(
                 // a last resort so the status can never be left stuck.
                 SyncOutcome.Failure("Unexpected failure: ${t.javaClass.simpleName}: ${t.message ?: ""}")
             }
-            mutableStatus.value = SyncStatus(
-                running = false,
-                phase = null,
-                // A skipped attempt is no attempt (§4): the indicator keeps
-                // its previous real outcome (§8 has no skipped state).
-                lastOutcome = if (outcome is SyncOutcome.Skipped) {
-                    mutableStatus.value.lastOutcome
-                } else {
-                    outcome
-                },
-            )
+            mutableStatus.update { current ->
+                current.copy(
+                    running = false,
+                    phase = null,
+                    progress = null,
+                    // A skipped attempt is no attempt (§4): the indicator keeps
+                    // its previous real outcome (§8 has no skipped state).
+                    lastOutcome = if (outcome is SyncOutcome.Skipped) {
+                        current.lastOutcome
+                    } else {
+                        outcome
+                    },
+                    // The finished record has already arrived through the
+                    // record listener; on a skip the previous one remains.
+                    lastSuccessAtMillis = engine.lastSuccessMillis(),
+                )
+            }
             // One concise line per attempt; never any API key material (§3).
             Log.i(TAG, "sync outcome: $outcome")
         }

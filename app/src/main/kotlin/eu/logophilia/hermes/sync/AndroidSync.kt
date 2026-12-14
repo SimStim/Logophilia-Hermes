@@ -6,8 +6,10 @@ import android.net.NetworkCapabilities
 import android.os.Build
 
 /**
- * The persisted `lastSyncAttempt` timestamp in SharedPreferences — the only
- * persisted state in the whole application (SPECIFICATION.md §2, §4).
+ * The persisted synchronization journal in SharedPreferences: the
+ * `lastSyncAttempt` timestamp (§4), the last attempt record and the last
+ * success time (§8). Together with the API-key store (§3.5) this is all the
+ * persisted state in the application (SPECIFICATION.md §2).
  */
 class SharedPreferencesSyncStore(context: Context) : SyncStore {
 
@@ -25,9 +27,29 @@ class SharedPreferencesSyncStore(context: Context) : SyncStore {
         prefs.edit().putLong(KEY_LAST_SYNC_ATTEMPT, millis).apply()
     }
 
+    override fun attemptRecord(): SyncAttemptRecord? =
+        prefs.getString(KEY_ATTEMPT_RECORD, null)?.let(SyncRecordCodec::decode)
+
+    override fun writeAttemptRecord(record: SyncAttemptRecord) {
+        prefs.edit().putString(KEY_ATTEMPT_RECORD, SyncRecordCodec.encode(record)).apply()
+    }
+
+    override fun lastSuccessMillis(): Long? =
+        if (prefs.contains(KEY_LAST_SUCCESS)) {
+            prefs.getLong(KEY_LAST_SUCCESS, 0L)
+        } else {
+            null
+        }
+
+    override fun writeLastSuccess(millis: Long) {
+        prefs.edit().putLong(KEY_LAST_SUCCESS, millis).apply()
+    }
+
     private companion object {
         const val PREFS_NAME = "hermes_sync"
         const val KEY_LAST_SYNC_ATTEMPT = "lastSyncAttempt"
+        const val KEY_LAST_SUCCESS = "lastSuccess"
+        const val KEY_ATTEMPT_RECORD = "attemptRecord"
     }
 }
 

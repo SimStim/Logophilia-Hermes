@@ -8,7 +8,7 @@ high-level concepts only; the engineering lives in `README.md` and
 Editorial notes:
 
 - Facts are taken from the project's own documentation and verified against
-  the shipped app (as of v0.0.4, November 2026). Re-check the facts sheet
+  the shipped app (as of v0.1.0, December 2026). Re-check the facts sheet
   before publishing.
 - Fill-in placeholders are marked ⟨angle brackets⟩.
 - Tone: warm, playful, honest. The Logophilia brand is about the love of
@@ -95,6 +95,11 @@ your way, and it doesn't pretend to be anything it isn't.
   minutes, however eagerly you open the app — the server gets breathing
   room, your battery stays cool, and the status page tells you exactly what
   is happening ("Receiving content…", "Synchronized", "Cooling down").
+- **Never left guessing.** Back moves the way Android moves: up one album,
+  home from any other page, and a gentle question before Hermes closes.
+  Tapping the Sync symbol opens the full story — whether a synchronization
+  is running, whether your shelf is complete enough to back up, what is
+  arriving right now, and what went wrong if something did.
 - **Survives server makeovers.** When the server rotates its access keys,
   Hermes picks up the new one by itself on the next greeting — no update,
   no re-install, no locked doors.

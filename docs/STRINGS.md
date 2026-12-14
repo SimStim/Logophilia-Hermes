@@ -71,7 +71,6 @@ different signing identity.
 | Name | Value | Where it appears |
 |---|---|---|
 | `library_empty` | We gaze into that void… | Library list when a category (or browsed directory) is empty — centered horizontally and vertically so it cannot be mistaken for a list row (0.0.6) |
-| `library_up` | Up one level | The centered up arrow's `contentDescription` when browsing inside an archive |
 
 ### Opening files with external applications (§7)
 
@@ -92,17 +91,17 @@ different signing identity.
 | Name | Value | Where it appears |
 |---|---|---|
 | `sync_state_idle` | Ready | Sync symbol text before the first attempt, when no attempt is possible |
-| `sync_state_cooldown` | Chilling | Sync symbol text while the persisted cooldown gates the button (page and detail popup) |
+| `sync_state_cooldown` | Chilling | Sync symbol text while the persisted cooldown gates the button (page) |
 | `sync_state_contacting` | Contacting server… | While the manifest request waits (blue) |
 | `sync_state_receiving` | Receiving content… | While files are downloading (green animated) |
 | `sync_state_committing` | Committing… | While verified files commit / cleanup runs |
 | `sync_state_success` | Done | State heading after a successful attempt; the three plurals below stay listed one per line in every state (0.0.6) |
-| `sync_count_new` (plurals) | 1 new / %d new | Count line on the Sync page and in the popup, visible in every state: the last successful outcome's value, 0 before the first outcome (0.0.6) |
-| `sync_count_updated` (plurals) | 1 updated / %d updated | Count line, visible in every state (see `sync_count_new`, 0.0.6) |
-| `sync_count_removed` (plurals) | 1 retired / %d retired | Count line, visible in every state (see `sync_count_new`, 0.0.6) |
+| `sync_count_new` (plurals) | 1 new / %d new | Count line on the Sync page (visible in every state, last successful outcome, 0 before the first outcome, 0.0.6) and in the popup after a successful attempt |
+| `sync_count_updated` (plurals) | 1 updated / %d updated | Count line on the Sync page (visible in every state, see `sync_count_new`) and in the popup after a successful attempt |
+| `sync_count_removed` (plurals) | 1 retired / %d retired | Count line on the Sync page (visible in every state, see `sync_count_new`) and in the popup after a successful attempt |
 | `sync_state_failure` | Sync failed | After a failed attempt (details in the error card below the Sync button) |
-| `sync_last_attempt` | Last attempt: %1$s | Sync page (portrait), timestamp of the last attempt — reads in the failure red while the current process's last attempt failed (§8) |
-| `sync_last_attempt_label` | Last attempt | Sync page (landscape column 3), heading above the timestamp (which reads in the failure red on failure, §8) |
+| `sync_last_attempt` | Last attempt: %1$s | Sync page (portrait), timestamp of the last attempt — reads in the failure red while the last attempt failed (§8, persisted across restarts) |
+| `sync_last_attempt_label` | Last attempt | Sync page (landscape column 3), heading above the timestamp (which reads in the failure red on failure, §8, persisted across restarts) |
 | `sync_never_attempted` | Never synced | Sync page before any attempt |
 | `sync_cooldown` | Next attempt available in %1$s | Sync page (portrait) and popup while the cooldown runs (`%1$s` = m:ss); the line never disappears (0.0.6) |
 | `sync_manual_running` | Manual synchronization running. | The cooldown line's text (portrait and popup) while an attempt is in flight (0.0.6) |
@@ -122,6 +121,23 @@ different signing identity.
 | `popup_sync_title` | Synchronization | Sync detail popup title |
 | `popup_wifi_title` | Server status | Wi-Fi detail popup title |
 | `sync_detail_error` | Last error: %1$s | Sync popup error line (`%1$s` = technical detail, see below) |
+| `sync_detail_completed` | Synchronization completed at %1$s | Sync popup heading after a successful attempt (`%1$s` = date/time) |
+| `sync_detail_failed` | Synchronization failed at %1$s | Sync popup heading after a failed attempt (`%1$s` = date/time) |
+| `sync_detail_in_progress` | Synchronization in progress | Sync popup heading while an attempt runs |
+| `sync_progress_files` | %1$d of %2$d files | Sync popup live progress while files transfer |
+| `sync_progress_current` | Current file: %1$s | Sync popup line under the progress count (`%1$s` = file name) |
+| `sync_progress_none` | No files to transfer. | Sync popup when the planned transfer is empty |
+| `sync_progress_preparing` | Preparing… | Sync popup before the manifest has been planned |
+| `sync_last_success` | Last successful sync: %1$s | Sync popup when the last attempt did not succeed (`%1$s` = date/time) |
+| `sync_last_success_never` | No successful synchronization yet. | Sync popup when no attempt has ever succeeded |
+| `sync_vault_ready` | The vault is complete and ready to export. | Sync popup verdict after a successful attempt |
+| `sync_vault_incomplete` | The vault may be incomplete. Wait for a successful synchronization before exporting. | Sync popup verdict after a failed attempt |
+| `sync_vault_running` | The vault is changing. Wait for the synchronization to finish. | Sync popup verdict while an attempt runs |
+| `sync_vault_never` | The vault has not been synchronized yet. | Sync popup verdict before the first attempt |
+| `exit_title` | Close the app | Back-on-Home exit popup title |
+| `exit_message` | Do you want to close Logophilia Hermes? | Back-on-Home exit popup body |
+| `exit_yes` | Yes | Exit popup: closes the app |
+| `exit_no` | No | Exit popup: dismisses the modal only |
 
 ### Wi-Fi indicator (§8)
 
@@ -148,7 +164,7 @@ new version on a cold start (first install included).
 | `about_description` | A Logophilia companion app for easy access to the free loot. … (C) 2026 by Eduard Pech. | Popup description (static, ends with the copyright notice) |
 | `about_version` | [ %1$s ] | Popup version line |
 | `about_latest_features` | Latest features | Popup heading separating the static description from the release notes |
-| `about_release_notes` | (1) Calmer and more responsive: rotating the phone, briefly switching apps or turning the screen off and on no longer starts a synchronization, so the manual Sync button responds at once. (2) Fixed: the highlight marker shown after tapping a recently retrieved file no longer disappears when the phone is rotated. (3) On the Sync page, a failed synchronization colors the last attempt line red. | Popup block under that heading; rewritten every release (0.0.10: the once-per-process open trigger, the rotation-surviving reveal marker, the red failure timestamp) |
+| `about_release_notes` | (1) Back navigation now follows Android: Back in the Vault goes up one folder, Back on any other page returns Home, and Back on Home asks whether to leave the app. (2) Tapping the Sync symbol opens a detailed report: whether the last synchronization is running, completed or failed, live file progress, and whether the vault is complete enough to export. (3) Whenever a synchronization fails, the Sync symbol at the bottom of the screen turns red until the next attempt. | Popup block under that heading; rewritten every release (0.1.0: standard back navigation, the persisted synchronization report, the red bottom-navigation Sync symbol) |
 
 **Release workflow:** every release rewrites `about_release_notes` by hand
 and bumps `versionName` — the popup fires on the version change, so a

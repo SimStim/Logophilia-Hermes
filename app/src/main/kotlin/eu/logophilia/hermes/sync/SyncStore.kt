@@ -1,16 +1,29 @@
 package eu.logophilia.hermes.sync
 
 /**
- * The persisted `lastSyncAttempt` timestamp (SPECIFICATION.md §2, §4) — the
- * only persisted synchronization state. It is written when an actual
- * synchronization attempt FINISHES (success or failure alike; 0.0.6 — the
- * cooldown then counts from the end of the last attempt, so a long attempt
- * on a slow connection cannot be followed by a new one without a gap) and
- * survives application restarts. Not even the outcome of the last attempt is
- * persisted; the only other persisted state in the app is the
- * greeting-renewed API key (§3.5, api/ApiKeyStore.kt).
+ * The small persisted synchronization journal (SPECIFICATION.md §2, §4, §8):
+ * the `lastSyncAttempt` timestamp that drives the cooldown, the record of the
+ * last attempt, and the time of the last successful attempt. It survives
+ * application restarts and holds no history — every attempt overwrites the
+ * previous record. The timestamp is written when an actual synchronization
+ * attempt FINISHES (success or failure alike; 0.0.6 — the cooldown then counts
+ * from the end of the last attempt, so a long attempt on a slow connection
+ * cannot be followed by a new one without a gap). The only other persisted
+ * state in the app is the greeting-renewed API key (§3.5, api/ApiKeyStore.kt).
  */
 interface SyncStore {
+
     fun lastSyncAttemptMillis(): Long?
+
     fun writeLastSyncAttempt(millis: Long)
+
+    /** The last attempt, or null before the first one and after a cleared store. */
+    fun attemptRecord(): SyncAttemptRecord?
+
+    fun writeAttemptRecord(record: SyncAttemptRecord)
+
+    /** When the last attempt that succeeded finished, or null if none did. */
+    fun lastSuccessMillis(): Long?
+
+    fun writeLastSuccess(millis: Long)
 }

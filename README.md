@@ -28,8 +28,9 @@ It is **not**:
 - **Minimum Android version:** Android 10 (API 29)
 - **Networking:** native Android HTTP networking / OkHttp
 - **JSON:** Kotlin serialization
-- **State:** a persisted timestamp (`lastSyncAttempt`) and the current API
-  key; no user preferences, no settings screens
+- **State:** a persisted timestamp (`lastSyncAttempt`), the last-attempt
+  journal and the last-success time, and the current API key; no user
+  preferences, no settings screens
 - **File sharing:** Android Intents and FileProvider
 
 No bundled networking binaries, no Room/SQLite database, no unnecessary
@@ -235,3 +236,11 @@ which supersedes [design outline.md](design%20outline.md)).
   "Last attempt" line reads in the same failure red as the symbol.
   User-facing copy may no longer contain characters that need escaping —
   phrases are set off by capitalization instead (§8).
+- **Release 0.1.0 (spec v2.12).** Standard Android back navigation replaces
+  the Vault up-arrow: Back pops one folder level in the Vault, returns Home
+  from every other page, and asks before closing the app on Home. Tapping the
+  Sync symbol opens a persisted synchronization report — attempt state,
+  whether the vault is complete enough to export, live file progress, the
+  error and the last success — that survives a restart; while the last
+  attempt failed, the bottom-navigation Sync symbol turns red. Sync
+  timestamps follow the device locale and 12/24-hour setting.

@@ -175,9 +175,19 @@ class SyncLiveTest {
 
     private class MemoryStore : SyncStore {
         private var last: Long? = null
+        private var lastSuccess: Long? = null
+        private var record: SyncAttemptRecord? = null
         override fun lastSyncAttemptMillis(): Long? = last
         override fun writeLastSyncAttempt(millis: Long) {
             last = millis
+        }
+        override fun attemptRecord(): SyncAttemptRecord? = record
+        override fun writeAttemptRecord(record: SyncAttemptRecord) {
+            this.record = record
+        }
+        override fun lastSuccessMillis(): Long? = lastSuccess
+        override fun writeLastSuccess(millis: Long) {
+            lastSuccess = millis
         }
     }
 

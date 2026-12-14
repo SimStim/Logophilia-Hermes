@@ -1,8 +1,42 @@
 # Changelog
 
 All notable changes to **Logophilia Hermes**. Format loosely follows
-[Keep a Changelog](https://keepachangelog.com/). The 0.0.9 release below
-ships the **0.0.8 → 0.0.9** update; single modifications are not released.
+[Keep a Changelog](https://keepachangelog.com/). The 0.1.0 release below
+ships the **0.0.10 → 0.1.0** update; single modifications are not released.
+
+## 0.1.0 — 2026-12-13
+
+### Added
+
+- **Standard Android back navigation (§8).** The Vault's up-arrow is gone.
+  The system back gesture/button now does the expected thing everywhere:
+  inside the Vault it pops one browsed folder level, on any other tab it
+  returns to Home, and on Home it opens a Yes/No confirmation before closing
+  the app. No (or dismissing the confirmation) leaves everything untouched.
+
+- **The Sync symbol opens a detailed synchronization report (§8).** The
+  popup now answers whether the vault is complete enough to export: the
+  attempt state (in progress, completed at, failed at, or never), live file
+  progress with the current file name, the last attempt's new/updated/retired
+  counts on success, the error on failure, the last successful synchronization
+  when the latest attempt failed, and the remaining cooldown. The attempt
+  record and last-success time are persisted, so the report — and the Sync
+  page's failure-red timestamp — survive a restart. An attempt cut off by a
+  killed process reads as failed at the next start. There is no history:
+  each attempt overwrites the previous record.
+
+- **A failed attempt paints the bottom-navigation Sync symbol red** until the
+  next attempt, pointing to the Sync page details. Success never turns it
+  green; it keeps the existing rotation animation while an attempt runs.
+
+### Changed
+
+- **Sync timestamps follow the device.** The date and time use the system
+  locale and the system 12/24-hour setting instead of a hard-coded pattern.
+
+- **The Sync popup no longer repeats a connection status line.** Connectivity
+  stays on Home's Wi-Fi symbol, and every main body line in the popup uses
+  the same body text size.
 
 ## 0.0.10 — 2026-12-02
 

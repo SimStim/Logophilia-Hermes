@@ -54,7 +54,6 @@
 
     <!-- Library (§8) -->
     <string name="library_empty">We gaze into that void, hearts bared to its depths, and in our longing stare ... nothing shifts.</string>
-    <string name="library_up">Up one level</string>
 
     <!-- Export to user storage (§13): the Export action in each Library
          row's ⋮ menu. Exporting asks the user for the destination folder
@@ -146,6 +145,27 @@
     <string name="popup_sync_title">Synchronization</string>
     <string name="popup_wifi_title">Server status</string>
     <string name="sync_detail_error">Last error: %1$s</string>
+    <!-- Sync popup (§8): the last attempt, whether the vault is exportable,
+         live progress, and the last success. -->
+    <string name="sync_detail_completed">Synchronization completed at %1$s</string>
+    <string name="sync_detail_failed">Synchronization failed at %1$s</string>
+    <string name="sync_detail_in_progress">Synchronization in progress</string>
+    <string name="sync_progress_files">%1$d of %2$d files</string>
+    <string name="sync_progress_current">Current file: %1$s</string>
+    <string name="sync_progress_none">No files to transfer.</string>
+    <string name="sync_progress_preparing">Preparing…</string>
+    <string name="sync_last_success">Last successful sync: %1$s</string>
+    <string name="sync_last_success_never">No successful synchronization yet.</string>
+    <string name="sync_vault_ready">The vault is complete and ready to export.</string>
+    <string name="sync_vault_incomplete">The vault may be incomplete. Wait for a successful synchronization before exporting.</string>
+    <string name="sync_vault_running">The vault is changing. Wait for the synchronization to finish.</string>
+    <string name="sync_vault_never">The vault has not been synchronized yet.</string>
+
+    <!-- Back on Home (§8): asks before closing the app. -->
+    <string name="exit_title">Close the app</string>
+    <string name="exit_message">Do you want to close Logophilia Hermes?</string>
+    <string name="exit_yes">Yes</string>
+    <string name="exit_no">No</string>
 
     <!-- Wi-Fi indicator (§8): states, detail text, and the greeting-failure reason -->
     <string name="wifi_desc_neutral">Server status unknown</string>
@@ -166,5 +186,5 @@
     <string name="about_description">A Logophilia companion app for easy access to the free loot. Conveniently hands over files to your media apps. Not a persistent vault. (C) 2026 by Eduard Pech.</string>
     <string name="about_version">[ %1$s ]</string>
     <string name="about_latest_features">Latest features</string>
-    <string name="about_release_notes">(1) Calmer and more responsive: rotating the phone, briefly switching apps or turning the screen off and on no longer starts a synchronization, so the manual Sync button responds at once. (2) Fixed: the highlight marker shown after tapping a recently retrieved file no longer disappears when the phone is rotated. (3) On the Sync page, a failed synchronization colors the last attempt line red.</string>
+    <string name="about_release_notes">(1) Back navigation now follows Android: Back in the Vault goes up one folder, Back on any other page returns Home, and Back on Home asks whether to leave the app. (2) Tapping the Sync symbol opens a detailed report: whether the last synchronization is running, completed or failed, live file progress, and whether the vault is complete enough to export. (3) Whenever a synchronization fails, the Sync symbol at the bottom of the screen turns red until the next attempt.</string>
 </resources>

@@ -124,6 +124,23 @@ class SyncEngine(
     @Volatile
     var phaseListener: ((SyncPhase) -> Unit)? = null
 
+    /**
+     * Live file-level progress of the running attempt (§8 Sync popup). Called
+     * on the engine's worker thread, at the start of a plan and before/after
+     * every required file's download.
+     */
+    @Volatile
+    var progressListener: ((SyncProgress) -> Unit)? = null
+
+    /**
+     * The last attempt's record (§8 Sync popup): fired with the unfinished
+     * record when an attempt really starts and again with the finished one,
+     * after both have been persisted. Skipped attempts never fire it, so the
+     * previous record stays untouched.
+     */
+    @Volatile
+    var recordListener: ((SyncAttemptRecord) -> Unit)? = null
+
     @Volatile
     private var lastPhase: SyncPhase? = null
 
@@ -153,17 +170,36 @@ class SyncEngine(
             running = true
         }
         return try {
-            // The cooldown timestamp is written when the attempt FINISHES —
+            // §8: the attempt journal records the start at once, so a killed
+            // process is recognizable as an attempt that never finished. The
+            // cooldown timestamp is still written when the attempt FINISHES —
             // success or failure alike (0.0.6: on a slow connection the old
             // begin-of-attempt timestamp let the cooldown elapse while the
             // synchronization was still running, so a new attempt could fire
-            // the moment it completed). A killed process skips the write: the
+            // the moment it completed). A killed process skips that write: the
             // next start is then gated only by the single-flight guard.
-            synchronize().also { store.writeLastSyncAttempt(clock()) }
+            val startedAt = clock()
+            val started = SyncAttemptRecord(startedAtMillis = startedAt)
+            store.writeAttemptRecord(started)
+            recordListener?.invoke(started)
+            val outcome = synchronize()
+            val finishedAt = clock()
+            val record = outcome.toRecord(startedAt, finishedAt)
+            store.writeAttemptRecord(record)
+            recordListener?.invoke(record)
+            store.writeLastSyncAttempt(finishedAt)
+            if (outcome is SyncOutcome.Success) store.writeLastSuccess(finishedAt)
+            outcome
         } finally {
             running = false
         }
     }
+
+    /** The persisted last attempt, for the Sync popup after a restart (§8). */
+    fun lastAttemptRecord(): SyncAttemptRecord? = store.attemptRecord()
+
+    /** When the last successful attempt finished, for the Sync popup (§8). */
+    fun lastSuccessMillis(): Long? = store.lastSuccessMillis()
 
     /** Last attempt time as persisted by [SyncStore], for the Sync screen (§8). */
     fun lastSyncAttemptMillis(): Long? = store.lastSyncAttemptMillis()
@@ -293,6 +329,12 @@ class SyncEngine(
      * unchanged by the next attempt (§5 Phase B).
      */
     private fun downloadAndCommitEach(work: Work, downloads: File, extracts: File) {
+        // §8: the popup shows how many required files are waiting and which
+        // one is in flight. `done` counts only committed files, so a failed
+        // attempt leaves the last truthful count behind.
+        val total = work.required.size
+        var done = 0
+        progressListener?.invoke(SyncProgress(done = done, total = total))
         for (entry in work.required.sortedBy { it.size }) {
             // §5 Phase C 1: the gate is re-checked before every file commit —
             // a "temporarily not metered" network may flip back mid-attempt
@@ -301,6 +343,9 @@ class SyncEngine(
             if (!networkGate()) {
                 throw SyncException(NETWORK_GATE_LOST_MESSAGE)
             }
+            progressListener?.invoke(
+                SyncProgress(done = done, total = total, current = entry.name),
+            )
             phase(SyncPhase.TRANSFERRING)             // §8: green while content flows
             val downloaded = client.download(entry.name, File(downloads, entry.name))
             // The checksum applies to the complete original file content (§5);
@@ -318,7 +363,9 @@ class SyncEngine(
             }
             phase(SyncPhase.COMMITTING)               // §8: this verified file commits now
             commit(work.placements.getValue(entry.name), entry, downloads, extracts)
+            done++
         }
+        progressListener?.invoke(SyncProgress(done = done, total = total))
     }
 
     /**
@@ -415,6 +462,32 @@ class SyncEngine(
             source.delete()
         }
     }
+
+    /** The persisted journal entry for a finished attempt (§8). */
+    private fun SyncOutcome.toRecord(startedAt: Long, finishedAt: Long): SyncAttemptRecord =
+        when (this) {
+            is SyncOutcome.Success -> SyncAttemptRecord(
+                startedAtMillis = startedAt,
+                finishedAtMillis = finishedAt,
+                result = SyncResult.SUCCESS,
+                added = added,
+                updated = updated,
+                removed = removed,
+            )
+            is SyncOutcome.Failure -> SyncAttemptRecord(
+                startedAtMillis = startedAt,
+                finishedAtMillis = finishedAt,
+                result = SyncResult.FAILURE,
+                message = message,
+            )
+            // Unreachable: synchronize() never skips. Kept exhaustive.
+            is SyncOutcome.Skipped -> SyncAttemptRecord(
+                startedAtMillis = startedAt,
+                finishedAtMillis = finishedAt,
+                result = SyncResult.FAILURE,
+                message = "synchronization skipped",
+            )
+        }
 
     private fun describe(e: Exception): String = when (e) {
         is ApiException ->

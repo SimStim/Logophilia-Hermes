@@ -1,7 +1,15 @@
 # Logophilia Hermes — Specification
 
-**Version 2.11 — 2026-12-02.** Supersedes `design outline.md`,
-which is kept for reference only and will be abandoned. v2.11 colors the Sync
+**Version 2.12 — 2026-12-13.** Supersedes `design outline.md`,
+which is kept for reference only and will be abandoned. v2.12 adopts standard
+Android back navigation — the Vault up-arrow is removed, and Back pops one
+folder level in the Vault, returns to Home from every other page, and asks
+for confirmation on Home — and turns the Sync popup into a persisted
+synchronization report: attempt state, vault-completeness verdict, live file
+progress, error, last success and cooldown, all surviving a restart; a failed
+attempt also paints the bottom-navigation Sync symbol red. Sync timestamps
+follow the system locale, and the popup no longer shows a connection line.
+v2.11 colors the Sync
 page's "Last attempt" line in the failure red while the current process's
 last attempt failed — in-memory, like every sync status. v2.10 bans every
 character that needs escaping (apostrophes, quotes, backslashes) from
@@ -119,8 +127,10 @@ Deliberately absent:
   sufficient for synchronization.
 - No persisted user preferences. There is no theme selector (the app always
   follows the system theme) and no configurable endpoints or keys. The only
-  persisted state in the entire app is the `lastSyncAttempt` timestamp (§4)
-  and the greeting-renewed API key (§3.5).
+  persisted state in the entire app is the synchronization journal — the
+  `lastSyncAttempt` timestamp (§4), the last attempt record and the last
+  success time (§8) — and the greeting-renewed API key (§3.5). The journal
+  keeps no history: one attempt record, overwritten by the next attempt.
 - No Auto Backup: `android:allowBackup="false"`, with matching
   `dataExtractionRules`. A restored months-old vault is worthless when the
   manifest is authoritative; excluding content from backups also keeps
@@ -303,6 +313,12 @@ attempt finishes — success or failure alike — so the cooldown counts from
 the end of the attempt: on a slow connection, a new attempt cannot fire the
 moment a long one completes. A process killed mid-attempt skips the write;
 the next start is then gated only by the single-flight guard.
+
+The engine also writes the attempt journal (§8): an unfinished record when
+the attempt really starts, and the completed record — outcome, counts, error
+text, finish time — when it ends. A record left unfinished by a killed
+process is reported at the next start as a failed attempt (the vault may be
+incomplete), without touching the cooldown timestamp.
 
 A new attempt is permitted only if at least five minutes have elapsed since
 the previous attempt — regardless of the previous attempt's outcome
@@ -555,10 +571,16 @@ items). The listing is hierarchical: plain files appear as items; each
 extracted archive appears as a single item named after the archive basename
 without ".zip"; tapping it lists what it contains (`.hash` markers and
 sidecars are never listed). Subdirectories inside an archive are browsed the
-same way — a centered up arrow pops one level — and every display name is the bare
+same way — the standard Android back gesture/button pops one level — and every
+display name is the bare
 file-system name, never a path: if content is nested five levels deep, the
 user taps five times. Opening an item or a contained file launches the
 appropriate external application (§7).
+
+Back navigation is the standard Android back gesture/button everywhere:
+inside the Vault it first pops one browsed folder level; anywhere else outside
+Home it returns to Home; on Home it opens a Yes/No modal asking whether to
+close the app — Yes closes it, No (or dismissing the modal) changes nothing else.
 
 ### Sync
 
@@ -568,21 +590,34 @@ running. While the cooldown gates the button, the state line reads
 "Chilling" instead of "Ready" — the page and the detail
 popup never claim readiness while no attempt is possible. The large
 synchronization symbol on this page is the only
-color-coded sync indicator in the app; tapping it opens a small detail
-popup: status, last error if any, and the remaining cooldown time. The
-bottom navigation's Sync icon plays the rotation animation while a
-synchronization runs and stays neutral otherwise, so sync activity is
-visible from every tab. Like Home, the vertical layout scrolls when height is
+color-coded sync indicator in the app; tapping it opens the sync detail
+popup. The popup answers the question the page leaves open — whether the
+vault is complete enough to export: the attempt state (in progress,
+completed at `<timestamp>`, failed at `<timestamp>`, or never synchronized),
+a plain-language vault verdict (complete and ready to export / may be
+incomplete / changing / not synchronized yet), live file progress while an
+attempt runs (files done of total and the current file), the last attempt's
+new/updated/retired counts on success, the error on failure, the last
+successful synchronization time when the last attempt did not succeed, and
+the remaining cooldown. The
+attempt record and last-success time are persisted (§2), so the popup
+survives a restart; there is no history — each attempt overwrites the
+previous record, and an attempt cut off by a killed process reads as failed
+at the next start. The bottom navigation's Sync icon plays the rotation
+animation while a synchronization runs and stays neutral otherwise — except
+that it is painted the failure red while the last attempt failed (never
+green on success), pointing the user to the Sync page's detail popup. Like
+Home, the vertical layout scrolls
+when height is
 tight, and landscape (`maxWidth > maxHeight && maxWidth >= 480.dp`) uses three
 vertically-scrollable columns: the synchronization symbol and Sync button on
 the left, the state heading and new/updated/retired counts in the middle, and
 "Last attempt" (timestamp on line 2), "Manual sync" (status/countdown on line 2)
-and any failure card on the right. While the last attempt of the current
-process failed, the "Last attempt" line and its timestamp read in the
-failure red — the same `colorScheme.error` the symbol turns — so the
-outcome is visible at a glance; like every sync status this is in-memory
-(§2), so a restart returns the line to the default ink until the next
-attempt.
+and any failure card on the right. While the last attempt failed, the
+"Last attempt" line and its timestamp read in the failure red — the same
+`colorScheme.error` the symbol turns — so the outcome is visible at a
+glance; because the outcome is part of the persisted journal, the red
+survives a restart until the next attempt overwrites the record.
 
 ### The info popup (replaces About/Settings)
 
@@ -659,7 +694,14 @@ Synchronization indicator (two-arrow circular sync symbol):
 - Blue, static: manifest requested, waiting for the server.
 - Green, animated: receiving the manifest or downloading files.
 - Green, static: synchronization completed successfully.
-- Red: synchronization failed; tap shows the error detail popup.
+- Red: synchronization failed; tap shows the attempt state, the error
+  detail, and whether the vault is complete enough to export. The persisted
+  record keeps this state across restarts.
+
+The bottom navigation reuses the sync symbol in its neutral role: it rotates
+while an attempt runs and is painted the failure red when the last attempt
+failed, but never green on success. The red is a pointer to the Sync page's
+detail popup.
 
 ### User-facing copy
 
@@ -777,6 +819,12 @@ successful sync (§5).
     the cooldown survive. *(Verified end-to-end on the emulator, including
     consent and install; the on-device repetition comes with the first
     real update.)*
+28. Tapping the Sync symbol opens the sync detail popup: the last attempt
+    (in progress / completed at / failed at / never), live file progress
+    while running, the last successful synchronization, and a plain
+    statement whether the vault is complete enough to export. The attempt
+    record survives a restart, and an attempt cut off by a killed process
+    reads as failed at the next start.
 
 ## 12. Development instructions
 

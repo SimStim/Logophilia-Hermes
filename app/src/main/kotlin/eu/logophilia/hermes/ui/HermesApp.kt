@@ -80,16 +80,22 @@ import eu.logophilia.hermes.sync.ContentLayout
 import eu.logophilia.hermes.sync.SyncCoordinator
 import eu.logophilia.hermes.sync.SyncOutcome
 import eu.logophilia.hermes.sync.SyncPhase
+import eu.logophilia.hermes.sync.SyncProgress
+import eu.logophilia.hermes.sync.SyncResult
 import eu.logophilia.hermes.sync.SyncStatus
 import eu.logophilia.hermes.sync.WifiIndicator
 import eu.logophilia.hermes.ui.theme.IndicatorAmber
 import eu.logophilia.hermes.ui.theme.IndicatorBlue
 import eu.logophilia.hermes.ui.theme.IndicatorGreen
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
@@ -194,6 +200,9 @@ fun HermesApp(
 
     var showWifiPopup by remember { mutableStateOf(false) }
     var showSyncPopup by remember { mutableStateOf(false) }
+    // §8: pressing back on Home offers to close the app instead of leaving
+    // without a word. rememberSaveable so the dialog survives a rotation.
+    var showExitPopup by rememberSaveable { mutableStateOf(false) }
     // §8: the About popup — opens by tapping the logophilia logo on Home,
     // and is seeded by the application's cold-start check so a new version
     // (or a first install) shows it automatically, once. rememberSaveable:
@@ -257,6 +266,29 @@ fun HermesApp(
         }
     }
 
+    // §8: navigation follows the standard Android back gesture/button.
+    // Inside the Vault it first pops one browsed folder level; anywhere else
+    // outside Home it returns to Home; on Home it asks before closing.
+    BackHandler {
+        val browsing = libraryBrowse
+        when {
+            showExitPopup -> showExitPopup = false
+            current == Section.Library && browsing != null -> {
+                revealedItem = null // going up a level is navigating away
+                libraryBrowse = LibraryContent.parent(
+                    browsing,
+                    contentLayout,
+                    Category.valueOf(libraryCategory),
+                )
+            }
+            current != Section.Home -> {
+                revealedItem = null // leaving the Vault is navigating away
+                current = Section.Home
+            }
+            else -> showExitPopup = true
+        }
+    }
+
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -272,15 +304,25 @@ fun HermesApp(
                         },
                         icon = {
                             // §8: the bottom navigation's Sync icon plays the
-                            // rotation animation while a synchronization runs
-                            // and stays neutral otherwise, so sync activity is
-                            // visible from every tab.
+                            // rotation animation while a synchronization runs.
+                            // When the last attempt failed it turns the same
+                            // failure red as the Sync page — a pointer to the
+                            // detail popup — and stays neutral otherwise
+                            // (success is never green here).
                             val rotation = rememberSyncRotation(
                                 animate = section == Section.Sync && status.running,
                             )
+                            val failed = section == Section.Sync &&
+                                !status.running &&
+                                status.lastOutcome is SyncOutcome.Failure
                             Icon(
                                 painterResource(section.iconRes),
                                 contentDescription = stringResource(section.labelRes),
+                                tint = if (failed) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    LocalContentColor.current
+                                },
                                 modifier = Modifier.rotate(rotation),
                             )
                         },
@@ -371,6 +413,33 @@ fun HermesApp(
         }
     }
 
+    if (showExitPopup) {
+        // §8: back on Home asks before closing; No (or a tap outside / the
+        // dialog's own back handling) only dismisses this modal.
+        AlertDialog(
+            onDismissRequest = { showExitPopup = false },
+            title = { Text(stringResource(R.string.exit_title)) },
+            text = {
+                Text(
+                    stringResource(R.string.exit_message),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExitPopup = false
+                    context.findActivity()?.finish()
+                }) {
+                    Text(stringResource(R.string.exit_yes))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitPopup = false }) {
+                    Text(stringResource(R.string.exit_no))
+                }
+            },
+        )
+    }
     if (showWifiPopup) {
         AlertDialog(
             onDismissRequest = { showWifiPopup = false },
@@ -384,42 +453,17 @@ fun HermesApp(
         )
     }
     if (showSyncPopup) {
+        // §8: a short report, not a copy of the Sync page — what the last
+        // attempt did, whether the vault is complete enough to export, and
+        // live progress while an attempt runs.
         AlertDialog(
             onDismissRequest = { showSyncPopup = false },
             title = { Text(stringResource(R.string.popup_sync_title)) },
             text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val tick = rememberTickSeconds()
-                    // `status` is a key on purpose (0.0.6): the moment an
-                    // attempt ends, the remaining time is read fresh — not
-                    // up to a second later on the next tick — so the line
-                    // never falls back to "Manual synchronization
-                    // available." after a completed synchronization.
-                    val remaining = remember(tick, status) { coordinator.cooldownRemainingMillis() }
-                    SyncStateLines(
-                        status = status,
-                        coolingDown = remaining > 0,
-                    )
-                    val failure = status.lastOutcome as? SyncOutcome.Failure
-                    if (failure != null) {
-                        Text(
-                            stringResource(
-                                R.string.sync_detail_error,
-                                failure.message,
-                            ),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                    // The same constant line as the Sync page (0.0.6
-                    // housekeeping), from the same single source.
-                    Text(
-                        text = syncCooldownLine(status, remaining),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
+                SyncDetailContent(
+                    coordinator = coordinator,
+                    status = status,
+                )
             },
             confirmButton = {
                 TextButton(onClick = { showSyncPopup = false }) {
@@ -660,6 +704,139 @@ private fun syncCooldownLine(status: SyncStatus, remainingMillis: Long): String 
     status.running -> stringResource(R.string.sync_manual_running)
     remainingMillis > 0 -> stringResource(R.string.sync_cooldown, formatCooldown(remainingMillis))
     else -> stringResource(R.string.sync_manual_available)
+}
+
+/** Formats a journal timestamp the same way the Sync page does (§8). */
+private fun formatSyncTimestamp(millis: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(millis))
+
+/**
+ * The sync detail popup (§8). It answers what the page cannot: whether the
+ * vault is complete enough to export right now, what the last attempt did and
+ * when, how far a running attempt has progressed, and whether a successful
+ * synchronization is on record. Live fields come from [SyncStatus]; the last
+ * attempt and last success survive a restart.
+ */
+@Composable
+private fun SyncDetailContent(
+    coordinator: SyncCoordinator,
+    status: SyncStatus,
+) {
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // `status` is a key on purpose (0.0.6): the moment an attempt ends,
+        // the remaining time is read fresh — not up to a second later on the
+        // next tick — so the line never falls back to "Manual synchronization
+        // available." after a completed synchronization.
+        val tick = rememberTickSeconds()
+        val remaining = remember(tick, status) { coordinator.cooldownRemainingMillis() }
+
+        Text(
+            text = syncDetailHeading(status),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            text = syncVaultVerdict(status),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+
+        if (status.running) {
+            SyncProgressLines(status.progress)
+        }
+
+        val record = status.attempt
+        if (!status.running && record?.result == SyncResult.SUCCESS) {
+            Text(
+                quantityString(R.plurals.sync_count_new, record.added),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                quantityString(R.plurals.sync_count_updated, record.updated),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                quantityString(R.plurals.sync_count_removed, record.removed),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+
+        if (!status.running) {
+            (status.lastOutcome as? SyncOutcome.Failure)?.let { failure ->
+                Text(
+                    stringResource(R.string.sync_detail_error, failure.message),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        }
+
+        if (record?.result != SyncResult.SUCCESS) {
+            val lastSuccess = status.lastSuccessAtMillis
+            Text(
+                text = lastSuccess?.let {
+                    stringResource(R.string.sync_last_success, formatSyncTimestamp(it))
+                } ?: stringResource(R.string.sync_last_success_never),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+
+        // The same constant line as the Sync page (0.0.6 housekeeping), from
+        // the same single source.
+        Text(
+            text = syncCooldownLine(status, remaining),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    }
+}
+
+/** The attempt state in one line: in progress, completed at, failed at, never (§8). */
+@Composable
+private fun syncDetailHeading(status: SyncStatus): String {
+    if (status.running) return stringResource(R.string.sync_detail_in_progress)
+    val record = status.attempt ?: return stringResource(R.string.sync_never_attempted)
+    val time = formatSyncTimestamp(record.finishedAtMillis ?: record.startedAtMillis)
+    return when (record.result) {
+        SyncResult.SUCCESS -> stringResource(R.string.sync_detail_completed, time)
+        SyncResult.FAILURE -> stringResource(R.string.sync_detail_failed, time)
+        null -> stringResource(R.string.sync_detail_in_progress)
+    }
+}
+
+/** The plain-language answer to "can I export now?" (§8). */
+@Composable
+private fun syncVaultVerdict(status: SyncStatus): String = when {
+    status.running -> stringResource(R.string.sync_vault_running)
+    status.attempt?.result == SyncResult.SUCCESS -> stringResource(R.string.sync_vault_ready)
+    status.attempt == null -> stringResource(R.string.sync_vault_never)
+    else -> stringResource(R.string.sync_vault_incomplete)
+}
+
+/** Live file progress while an attempt runs (§8). */
+@Composable
+private fun SyncProgressLines(progress: SyncProgress?) {
+    when {
+        progress == null -> Text(
+            stringResource(R.string.sync_progress_preparing),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        progress.total <= 0 -> Text(
+            stringResource(R.string.sync_progress_none),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        else -> {
+            Text(
+                stringResource(R.string.sync_progress_files, progress.done, progress.total),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            progress.current?.let { current ->
+                Text(
+                    stringResource(R.string.sync_progress_current, current),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -1077,28 +1254,6 @@ private fun LibraryScreen(
             if (index >= 0) listState.animateScrollToItem(index)
             revealed = true // consume once, even if the item is already gone
         }
-        if (browse != null) {
-            // The up affordance: a 24 dp arrow in a 48 dp IconButton (the
-            // minimum touch target), centered on its own row (§8, §14).
-            // It pops exactly one level; the active category chip above
-            // returns to the top level from any depth in one tap.
-            val current = browse
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = {
-                    onBrowse(LibraryContent.parent(current, contentLayout, selected))
-                }) {
-                    Icon(
-                        painterResource(R.drawable.ic_up),
-                        contentDescription = stringResource(R.string.library_up),
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
-        }
         when (val items = listing) {
             // 0.0.6 housekeeping: no placeholder while the directory is being
             // read — the area stays blank for the fraction of a second the
@@ -1340,10 +1495,11 @@ private fun SyncScreen(
     // on purpose (0.0.6): the moment an attempt ends, the remaining time
     // is read fresh — not up to a second later on the next tick.
     val remaining = remember(tick, status) { coordinator.cooldownRemainingMillis() }
-    val lastAttempt = coordinator.lastSyncAttemptMillis()
-    val formattedLastAttempt = lastAttempt?.let {
-        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it))
-    }
+    // The journal knows when the last finished attempt ended even when the
+    // process that ran it is gone; the legacy timestamp covers records
+    // written before the journal existed.
+    val lastAttempt = status.attempt?.finishedAtMillis ?: coordinator.lastSyncAttemptMillis()
+    val formattedLastAttempt = lastAttempt?.let(::formatSyncTimestamp)
 
     BoxWithConstraints(modifier = modifier) {
         val landscape = maxWidth > maxHeight && maxWidth >= 480.dp
@@ -1470,10 +1626,8 @@ private fun SyncScreen(
 /**
  * The ink of the "Last attempt" line (§8): the theme's default, but the
  * failure red — the same `colorScheme.error` the glyph turns — while the
- * current process's last outcome is a failure. In-memory like every sync
- * status (§2): the persisted timestamp cannot tell outcomes apart, so after
- * a restart the line returns to the default ink until the next attempt
- * (0.0.10: deliberate scope; persisted outcomes are future work).
+ * last attempt failed. The outcome is part of the persisted journal (§2), so
+ * the red survives a restart until the next attempt overwrites the record.
  */
 @Composable
 private fun lastAttemptInk(status: SyncStatus): Color =
@@ -1551,12 +1705,7 @@ private fun WifiSymbol(state: WifiIndicator, onClick: () -> Unit) {
         WifiIndicator.AMBER -> IndicatorAmber
         WifiIndicator.GREEN -> IndicatorGreen
     }
-    val description = when (state) {
-        WifiIndicator.NEUTRAL -> stringResource(R.string.wifi_desc_neutral)
-        WifiIndicator.RED -> stringResource(R.string.wifi_desc_red)
-        WifiIndicator.AMBER -> stringResource(R.string.wifi_desc_amber)
-        WifiIndicator.GREEN -> stringResource(R.string.wifi_desc_green)
-    }
+    val description = wifiDescription(state)
     Icon(
         painter = painterResource(R.drawable.ic_wifi),
         contentDescription = description,
@@ -1565,6 +1714,15 @@ private fun WifiSymbol(state: WifiIndicator, onClick: () -> Unit) {
             .size(48.dp)
             .clickable(onClick = onClick),
     )
+}
+
+/** The short server-status wording shared by the Wi-Fi symbol and the sync popup (§8). */
+@Composable
+private fun wifiDescription(state: WifiIndicator): String = when (state) {
+    WifiIndicator.NEUTRAL -> stringResource(R.string.wifi_desc_neutral)
+    WifiIndicator.RED -> stringResource(R.string.wifi_desc_red)
+    WifiIndicator.AMBER -> stringResource(R.string.wifi_desc_amber)
+    WifiIndicator.GREEN -> stringResource(R.string.wifi_desc_green)
 }
 
 /**
@@ -1613,3 +1771,13 @@ private fun rememberSyncRotation(animate: Boolean): Float =
     } else {
         0f
     }
+
+/** Unwraps the composition's context to the hosting Activity (§8 exit popup). */
+private fun Context.findActivity(): Activity? {
+    var context: Context? = this
+    while (context is ContextWrapper) {
+        if (context is Activity) return context
+        context = context.baseContext
+    }
+    return null
+}
