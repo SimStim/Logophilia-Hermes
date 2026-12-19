@@ -305,3 +305,10 @@ which supersedes [design outline.md](design%20outline.md)).
   (case-insensitive), and relies on normal cleanup to remove pre-existing
   packages; the website flavor is unchanged. Both share
   `versionCode`/`versionName`.
+- **Release 0.1.1 (spec v2.18).** The first dual-channel release (website APK
+  and Play Store AAB), versionCode 12 / versionName 0.1.1. Includes the
+  Settings destination (Light/Dark/System theme defaulting to System, and the
+  Automatic sync switch defaulting to on), the fixed brand light and dark
+  themes, the launch splash, the Play flavor without APK downloads or the
+  installer permission, and the 30-second debug / 5-minute release cooldown
+  wedge.
