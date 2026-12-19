@@ -2,7 +2,7 @@ package eu.logophilia.hermes.ui
 
 /**
  * Hand-tunable UI knobs — the single place to adjust the few numbers that
- * shape the screens. Edit a value, then reinstall: `./gradlew installDebug`.
+ * shape the screens. Edit a value, then reinstall: `./gradlew installWebsiteDebug`.
  *
  * Like the indicator colors in `ui/theme/IndicatorColors.kt`, this is the
  * compile-time counterpart to Settings: unlike the theme choice, these values

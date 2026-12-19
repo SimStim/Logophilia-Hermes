@@ -112,6 +112,11 @@ class SyncEngine(
     private val networkGate: () -> Boolean,
     private val clock: () -> Long = System::currentTimeMillis,
     private val extractor: ZipExtractor = ZipExtractor(),
+    /**
+     * §10: applied to every entry of the validated manifest before planning
+     * (the Play build drops `.apk` entries; the default keeps everything).
+     */
+    private val manifestFilter: (ManifestEntry) -> Boolean = { true },
 ) {
 
     private val lock = Any()
@@ -223,7 +228,9 @@ class SyncEngine(
             phase(SyncPhase.MANIFEST_REQUESTED)       // §8: blue while the server waits
             val fetched = client.fetchManifest()      // Phase A
             phase(SyncPhase.TRANSFERRING)             // §8: green from here on
-            fetched.distinctBy { it.name }            // defensive: first entry wins
+            fetched
+                .filter(manifestFilter)               // §10: Play build drops .apk entries
+                .distinctBy { it.name }               // defensive: first entry wins
         }
         val work = plan(entries)                      // Phase B
         val downloads = File(layout.temp, ContentLayout.TEMP_DOWNLOADS)

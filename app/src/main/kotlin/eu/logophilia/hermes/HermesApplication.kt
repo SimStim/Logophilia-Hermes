@@ -11,6 +11,7 @@ import eu.logophilia.hermes.sync.ContentLayout
 import eu.logophilia.hermes.sync.SharedPreferencesSyncStore
 import eu.logophilia.hermes.sync.SyncCoordinator
 import eu.logophilia.hermes.sync.SyncEngine
+import eu.logophilia.hermes.sync.manifestEntryAllowedForBuild
 import eu.logophilia.hermes.ui.SettingsStore
 
 /**
@@ -50,6 +51,7 @@ class HermesApplication : Application() {
                 layout = contentLayout,
                 store = SharedPreferencesSyncStore(this),
                 networkGate = gate,
+                manifestFilter = { manifestEntryAllowedForBuild(it.name, BuildConfig.PLAY_BUILD) },
             ),
             networkGate = gate,
             greeting = { api.probeGreeting() },

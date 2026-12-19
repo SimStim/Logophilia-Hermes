@@ -102,7 +102,7 @@ exercised; two criteria are only observable at the first real key rotation
   in M7 (2026-11-27): every literal lives in `res/values/strings.xml`
   (including "New"/"Updated"/"Removed" inside ICU `<plurals>` and the
   category labels), and docs/STRINGS.md documents every string plus the
-  edit → `./gradlew installDebug` workflow.
+  edit → `./gradlew installWebsiteDebug` workflow.
 - [x] **Bundle EB Garamond (body) and Comfortaa (headings).** Done in M7
   (2026-11-27): the latin-subset variable TTFs (wght axes intact) are wired
   into the theme via `FontVariation` (EB Garamond body/label, Comfortaa

@@ -198,5 +198,5 @@
     <string name="about_description">A Logophilia companion app for easy access to the free loot. Conveniently hands over files to your media apps. Not a persistent vault. (C) 2026 by Eduard Pech.</string>
     <string name="about_version">[ %1$s ]</string>
     <string name="about_latest_features">Latest features</string>
-    <string name="about_release_notes">(1) Back navigation now follows Android: Back in the Vault goes up one folder, Back on any other page returns Home, and Back on Home asks whether to leave the app. (2) Tapping the Sync symbol opens a detailed report: whether the last synchronization is running, completed or failed, live file progress, and whether the vault is complete enough to export. (3) Whenever a synchronization fails, the Sync symbol at the bottom of the screen turns red until the next attempt.</string>
+    <string name="about_release_notes">(1) New Settings tab: choose the Light, Dark or System theme, and turn Automatic sync on or off. (2) New brand themes: a warm Pearled Ivory light theme and a jet-black dark theme with Anthracite rows and Rich Gold highlights. (3) A new launch splash shows the Logophilia wordmark. (4) First release on the Play Store.</string>
 </resources>

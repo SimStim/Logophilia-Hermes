@@ -127,8 +127,11 @@ class SyncEngineTest {
     // Helpers
     // ------------------------------------------------------------------
 
-    private fun engine(client: FakeClient, gate: () -> Boolean = { true }) =
-        SyncEngine(client, layout, store, gate, clock)
+    private fun engine(
+        client: FakeClient,
+        gate: () -> Boolean = { true },
+        manifestFilter: (ManifestEntry) -> Boolean = { true },
+    ) = SyncEngine(client, layout, store, gate, clock, manifestFilter = manifestFilter)
 
     private fun before(): ContentLayout {
         layout = ContentLayout(temp.root)
@@ -432,6 +435,35 @@ class SyncEngineTest {
         assertEquals(SyncOutcome.Success(added = 0, updated = 0, removed = 1), outcome)
         assertFalse(File(layout.music, "Track.opus").exists())
         assertFalse(File(layout.music, "Track.opus.hermes").exists())
+        assertEquals("book", File(layout.books, "Book.epub").readText())
+    }
+
+    @Test
+    fun `play manifest filter skips apk downloads and removes an existing apk on success`() {
+        layout = before()
+        val book = FakeEntry("Book.epub", bytes("book"))
+        val packageEntry = FakeEntry("LogophiliaHermes-0.1.1.apk", bytes("package"))
+        val client = FakeClient(book, packageEntry)
+        val websiteFilter: (ManifestEntry) -> Boolean =
+            { manifestEntryAllowedForBuild(it.name, playBuild = false) }
+        val playFilter: (ManifestEntry) -> Boolean =
+            { manifestEntryAllowedForBuild(it.name, playBuild = true) }
+
+        // Website build: both content and the update package are synchronized.
+        assertTrue(engine(client, manifestFilter = websiteFilter).attempt() is SyncOutcome.Success)
+        assertEquals("package", File(layout.other, "LogophiliaHermes-0.1.1.apk").readText())
+        assertTrue(File(layout.other, "LogophiliaHermes-0.1.1.apk.hermes").isFile)
+
+        // Play build: the filtered manifest requests no download and the
+        // next successful cleanup removes the existing package + sidecar.
+        advancePastCooldown()
+        client.resetCounters()
+        val outcome = engine(client, manifestFilter = playFilter).attempt()
+
+        assertEquals(SyncOutcome.Success(added = 0, updated = 0, removed = 1), outcome)
+        assertEquals(emptyList<String>(), client.downloads)
+        assertFalse(File(layout.other, "LogophiliaHermes-0.1.1.apk").exists())
+        assertFalse(File(layout.other, "LogophiliaHermes-0.1.1.apk.hermes").exists())
         assertEquals("book", File(layout.books, "Book.epub").readText())
     }
 

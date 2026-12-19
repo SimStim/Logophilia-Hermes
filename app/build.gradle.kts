@@ -56,6 +56,20 @@ android {
         }
     }
 
+    // Two distribution channels from one codebase (§10): the website APK keeps
+    // the self-update channel; the Play build never requests or opens APKs.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("website") {
+            dimension = "distribution"
+            buildConfigField("boolean", "PLAY_BUILD", "false")
+        }
+        create("play") {
+            dimension = "distribution"
+            buildConfigField("boolean", "PLAY_BUILD", "true")
+        }
+    }
+
     buildTypes {
         debug {
             // Emulator testing wedge (§4): 30-second sync cooldown.

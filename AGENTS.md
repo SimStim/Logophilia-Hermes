@@ -66,10 +66,13 @@ code first. Prose drifts, code does not.
   GUI mode with `-gpu host` (see **Emulator startup** below); the API 37 Play
   Store AVD never boots.
 - **Release flow:** cutting a release never touches the emulator — no
-  `installDebug`, no emulator relaunch. Release verification is static only:
-  full unit test suite, `assembleRelease`, `apksigner verify`,
-  `aapt2 dump badging`, APK copy + sha256; the user verifies on the physical
-  device (see `docs/STRINGS.md`).
+  `installWebsiteDebug`, no emulator relaunch. Release verification is static
+  only: full unit test suites for both flavors, `assembleWebsiteRelease`,
+  `bundlePlayRelease`, `apksigner verify` and `aapt2 dump badging` on the
+  website APK, a manifest check that the Play build has neither
+  `REQUEST_INSTALL_PACKAGES` nor the package-archive query, and artifact
+  copy + sha256; the user verifies on the physical device (see
+  `docs/STRINGS.md`).
 - **Scope:** keep changes consistent with the surrounding code's structure,
   naming and style. Prefer the smallest change that satisfies the request.
 
@@ -79,17 +82,24 @@ The system Java has no compiler; point `JAVA_HOME` at Android Studio's JDK:
 
 ```sh
 export PATH="/home/Ed/Android/Sdk/platform-tools:$PATH"   # adb is not on the default PATH
-JAVA_HOME=/home/Ed/Android/studio/jbr bash ./gradlew :app:assembleDebug
-JAVA_HOME=/home/Ed/Android/studio/jbr bash ./gradlew :app:testDebugUnitTest
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+JAVA_HOME=/home/Ed/Android/studio/jbr bash ./gradlew :app:assembleWebsiteDebug
+JAVA_HOME=/home/Ed/Android/studio/jbr bash ./gradlew :app:testWebsiteDebugUnitTest
+JAVA_HOME=/home/Ed/Android/studio/jbr bash ./gradlew :app:testPlayDebugUnitTest
+adb install -r app/build/outputs/apk/website/debug/app-website-debug.apk
 ```
 
 `gradlew` lacks its executable bit in this checkout, so invoke it through
-`bash`. `bash ./gradlew installDebug` builds and installs in one step (the
-workflow used for string edits). The JVM unit tests are the whole test suite
-— there is no instrumentation test source set — and stay offline unless an
-API key is available. After a behaviour change, verify on the emulator when
-the change is visible, and say what was and was not checked.
+`bash`. `bash ./gradlew installWebsiteDebug` builds and installs in one step
+(the workflow used for string edits). The project has two distribution
+flavors (§10): `website` (self-updating APK — the normal development and
+emulator flavor) and `play` (AAB for Google Play; no `.apk` downloads or
+installer permission). Use `:app:assemblePlayDebug` when checking Play
+policy behavior; releases build `:app:assembleWebsiteRelease` and
+`:app:bundlePlayRelease`. The JVM unit tests are the whole test suite — there
+is no instrumentation test source set — stay offline unless an API key is
+available, and should be run for both flavors when touching shared or sync
+code. After a behaviour change, verify on the emulator when the change is
+visible, and say what was and was not checked.
 
 ### Emulator startup
 

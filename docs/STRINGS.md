@@ -20,16 +20,16 @@ with where it appears, so wording can be tuned by hand without a session.
 2. Build and install onto a connected device/emulator:
 
    ```sh
-   ./gradlew installDebug
+   ./gradlew installWebsiteDebug
    ```
 
 3. Launch the app (launcher icon "Logophilia Hermes") and check the changed
    wording on screen. `adb logcat -s hermes-sync` shows sync activity if you
    need to trigger states (a real sync needs a validated unmetered network).
 
-Note: `installDebug` replaces an installed debug build; a release build must
-be uninstalled first (`adb uninstall eu.logophilia.hermes`) because of the
-different signing identity.
+Note: `installWebsiteDebug` replaces an installed debug build; a release
+build must be uninstalled first (`adb uninstall eu.logophilia.hermes`) because
+of the different signing identity.
 
 ## Inventory
 
@@ -178,18 +178,22 @@ new version on a cold start (first install included).
 | `about_description` | A Logophilia companion app for easy access to the free loot. … (C) 2026 by Eduard Pech. | Popup description (static, ends with the copyright notice) |
 | `about_version` | [ %1$s ] | Popup version line |
 | `about_latest_features` | Latest features | Popup heading separating the static description from the release notes |
-| `about_release_notes` | (1) Back navigation now follows Android: Back in the Vault goes up one folder, Back on any other page returns Home, and Back on Home asks whether to leave the app. (2) Tapping the Sync symbol opens a detailed report: whether the last synchronization is running, completed or failed, live file progress, and whether the vault is complete enough to export. (3) Whenever a synchronization fails, the Sync symbol at the bottom of the screen turns red until the next attempt. | Popup block under that heading; rewritten every release (0.1.0: standard back navigation, the persisted synchronization report, the red bottom-navigation Sync symbol) |
+| `about_release_notes` | (1) New Settings tab: choose the Light, Dark or System theme, and turn Automatic sync on or off. (2) New brand themes: a warm Pearled Ivory light theme and a jet-black dark theme with Anthracite rows and Rich Gold highlights. (3) A new launch splash shows the Logophilia wordmark. (4) First release on the Play Store. | Popup block under that heading; rewritten every release (0.1.1: Settings and themes, splash, first Play Store release) |
 
 **Release workflow:** every release rewrites `about_release_notes` by hand
 and bumps `versionName` — the popup fires on the version change, so a
 forgotten bump means no popup (and the same reason makes some installers
 reject an unchanged build over an installed one).
 
-Cutting a release never touches the emulator: **no `installDebug`, no
+Cutting a release never touches the emulator: **no `installWebsiteDebug`, no
 emulator relaunch** — the user verifies the popup and the update on their
-physical device. Release verification is static only: full unit test
-suite, `assembleRelease`, `apksigner verify`, `aapt2 dump badging`, APK
-copy + sha256. (Established at the 0.0.10 release, 2026-12-02.)
+physical device. Release verification is static only: both unit test suites
+(`testWebsiteDebugUnitTest`, `testPlayDebugUnitTest`),
+`assembleWebsiteRelease`, `bundlePlayRelease`, `apksigner verify` and
+`aapt2 dump badging` on the website APK, a manifest check that the Play build
+has neither `REQUEST_INSTALL_PACKAGES` nor the package-archive query, and
+website APK + Play AAB copy + sha256. (Established at the 0.0.10 release,
+2026-12-02; extended for the two flavors in 0.1.1.)
 
 ### Export to user storage (§13) and storage control (§14)
 

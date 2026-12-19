@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 /**
  * The fixed colors of the status indicators (SPECIFICATION.md §8 Status
  * indicators) — the one place to tune their exact appearance. Edit a hex
- * value, then reinstall: `./gradlew installDebug`.
+ * value, then reinstall: `./gradlew installWebsiteDebug`.
  *
  * - [IndicatorGreen] — the synchronization symbol while content flows and
  *   after a successful attempt, and the Wi-Fi symbol when the server is

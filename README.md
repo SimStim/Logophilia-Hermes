@@ -63,11 +63,14 @@ sufficient for synchronization.
   persists it immediately, so server-side rotations need no app release.
   The existing greet-first cycle is all the self-healing there is: a refused
   request simply fails, and the next permitted attempt greets first.
-- **Self-updating through the same channel** — the app package itself can be
-  published as free loot: it arrives in the Library like any content file,
-  and one tap installs it through Android's package installer (§7, §10).
-  Android asks once to allow installs from Hermes; no automatic updater, no
-  silent installs — but no separate download trip for an update, either.
+- **Self-updating through the same channel (website APK flavor only)** — the
+  app package itself can be published as free loot: it arrives in the Library
+  like any content file, and one tap installs it through Android's package
+  installer (§7, §10). Android asks once to allow installs from Hermes; no
+  automatic updater, no silent installs — but no separate download trip for
+  an update, either. The Play Store flavor filters `.apk` entries out of
+  synchronization and removes the installer permission/query, so Google Play
+  handles updates there.
 
 ## Building
 
@@ -79,17 +82,29 @@ not enough) and an Android SDK with the API 37 platform. Set `sdk.dir` in
 sdk.dir=/home/yourname/Android/Sdk
 ```
 
-Debug APK:
+Debug APK (website flavor — the development/emulator build):
 
 ```
-./gradlew assembleDebug     # → app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleWebsiteDebug     # → app/build/outputs/apk/website/debug/app-website-debug.apk
 ```
 
-Release APK (signed with the keystore named in `keystore.properties`,
-git-ignored; see SPECIFICATION.md §10):
+Play debug APK (for Play distribution-policy checks):
 
 ```
-./gradlew assembleRelease   # → app/build/outputs/apk/release/
+./gradlew assemblePlayDebug        # → app/build/outputs/apk/play/debug/app-play-debug.apk
+```
+
+Website release APK (signed with the keystore named in
+`keystore.properties`, git-ignored; see SPECIFICATION.md §10):
+
+```
+./gradlew assembleWebsiteRelease   # → app/build/outputs/apk/website/release/app-website-release.apk
+```
+
+Play Store release bundle:
+
+```
+./gradlew bundlePlayRelease        # → app/build/outputs/bundle/playRelease/app-play-release.aab
 ```
 
 The API key is read from `secrets.properties` (git-ignored) and compiled into
@@ -147,7 +162,7 @@ which supersedes [design outline.md](design%20outline.md)).
   Play redirect, §12.2) — or a Play search, plus a retry after installation.
 - **Milestone 6 — done.** Release engineering (§10): the stable signing
   identity lives in a keystore outside the repository (referenced by the
-  git-ignored `keystore.properties`); `./gradlew assembleRelease` produces a
+  git-ignored `keystore.properties`); the website release build produces a
   minified, V2-signed release APK (verified with `apksigner`; stable
   `applicationId eu.logophilia.hermes`, minSdk 29, targetSdk 37, ~2.8 MB).
   The release build was installed and exercised on the emulator and behaves
@@ -282,3 +297,11 @@ which supersedes [design outline.md](design%20outline.md)).
   `BuildConfig.SYNC_COOLDOWN_SECONDS` in `app/build.gradle.kts`: debug builds
   (emulator testing) use 30 seconds and release builds use five minutes
   (300 seconds); `COOLDOWN_MILLIS` in `sync/SyncEngine.kt` derives from it.
+- **Play Store distribution flavors (spec v2.18).** The project now builds
+  two variants from one codebase: `website` (self-updating release APK) and
+  `play` (AAB for Google Play). The Play flavor removes
+  `REQUEST_INSTALL_PACKAGES` and the package-archive query from its manifest,
+  filters `.apk` entries out of the validated manifest in the sync cycle
+  (case-insensitive), and relies on normal cleanup to remove pre-existing
+  packages; the website flavor is unchanged. Both share
+  `versionCode`/`versionName`.

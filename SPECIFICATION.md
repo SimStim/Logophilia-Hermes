@@ -1,7 +1,12 @@
 # Logophilia Hermes — Specification
 
-**Version 2.17 — 2026-12-18.** Supersedes `design outline.md`,
-which is kept for reference only and will be abandoned. v2.17 moves the sync
+**Version 2.18 — 2026-12-18.** Supersedes `design outline.md`,
+which is kept for reference only and will be abandoned. v2.18 adds two
+distribution flavors: `website` keeps the self-updating APK channel; `play`
+is the Android App Bundle for Google Play and filters `.apk` entries out of
+the validated manifest in the sync cycle while removing
+`REQUEST_INSTALL_PACKAGES` and the package-archive query from its manifest,
+so Play builds never download or install app packages. v2.17 moves the sync
 cooldown into build configuration (`BuildConfig.SYNC_COOLDOWN_SECONDS` in
 `app/build.gradle.kts`): debug/emulator builds use 30 seconds and
 release/publication builds use five minutes. v2.16 adds the
@@ -398,7 +403,9 @@ updated, so filename comparison alone is insufficient.
 
 Request the content list, handle authentication (§3), parse and validate
 (§3 Manifest validation). Do not touch local content before a complete,
-valid manifest has been received.
+valid manifest has been received. In the Play Store flavor, entries whose
+names end in `.apk` (case-insensitive) are filtered out after validation and
+before Phase B planning (§10); the website flavor keeps them.
 
 ### Phase B — Identify required work
 
@@ -545,7 +552,7 @@ private filesystem paths are never exposed.
 | `.html`, `.htm` | browser |
 | `.pdf` | PDF reader |
 | `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif` | image viewer |
-| `.apk` | package installer (the §10 update channel) |
+| `.apk` | package installer (website flavor; the §10 update channel; absent from Play builds) |
 | other | let Android choose |
 
 Use suitable MIME types and content URIs. Do not assume an application is
@@ -834,36 +841,61 @@ Invariants:
 
 ## 10. Distribution and release
 
-Ultimate distribution: Google Play Store (no account exists yet). Until
-then: a signed release APK, downloadable from the website for sideloading —
-and delivered through the free-loot manifest into every installed app's
-Library, which is the deliberate self-update channel described below — plus
-a reproducible debug APK.
+Two distribution channels are built from the same codebase with Gradle
+product flavors (`flavorDimensions += "distribution"` in
+`app/build.gradle.kts`), sharing `applicationId`, `versionCode` and
+`versionName`:
 
-Play-ready hygiene from day one: stable `applicationId`, current target
-SDK, and a release keystore created early and backed up securely — Play
-requires a stable signing identity, and retrofitting one later is painful.
+- **website** — signed release APK (`assembleWebsiteRelease`) for the website
+  download and the free-loot manifest self-update channel.
+- **play** — Android App Bundle (`bundlePlayRelease`) for Google Play;
+  `BuildConfig.PLAY_BUILD = true`.
 
-Update channel (deliberate, no automatic updater): a new release APK is
-published as free loot — dropped into the API's downloads folder, it enters
-the manifest like any content file and is synchronized into every installed
-app's Library (§5). Installing it is one tap: `.apk` maps to
+Play Store policy forbids an app distributed through Google Play from
+downloading or installing packages from outside the store. The flavors differ
+only in distribution policy:
+
+- The Play manifest overlay (`src/play/AndroidManifest.xml`) removes
+  `REQUEST_INSTALL_PACKAGES` and the package-archive `<queries>` intent;
+  Play builds never hand packages to an installer.
+- In the sync cycle, the Play build filters `.apk` entries out of the
+  validated manifest (case-insensitive) before Phase B planning, so no
+  package is ever requested; normal Phase E cleanup removes any package
+  already present in the vault after the next successful sync. The website
+  build keeps `.apk` handling unchanged (`OpenWith` is not changed).
+
+Artifact naming and signing: the two artifacts share the same version
+number; one is an `.apk` and the other an `.aab`, so the release process may
+stage both with the same base name and extension alone distinguishes them.
+Play App Signing may re-sign the installed Play app with Google's app
+signing key, while the website APK stays signed with the release keystore
+named in `keystore.properties`. Android permits an in-place update only with
+the same `applicationId`, versionCode rules and signing certificate; if the
+Play and website certificates differ, moving between channels requires an
+uninstall and reinstall (the vault re-downloads; app-private preferences
+reset). Play requires an AAB for new apps and updates.
+
+Website update channel (website APK build only, deliberate, no automatic
+updater): a new release APK is published as free loot — dropped into the
+API's downloads folder, it enters the manifest like any content file and is
+synchronized into every installed website-build app's Library (§5).
+Installing it is one tap: `.apk` maps to
 `application/vnd.android.package-archive`, and ACTION_VIEW hands the
 package to Android's installer (§7); the signature must match the release
-keystore. The app declares `REQUEST_INSTALL_PACKAGES` — modern installers
-reject the handoff silently without it (found and fixed on-device, v1.7) —
-and the user still confirms every install: the first tap asks for the
-per-app "Install unknown apps" consent ("Allow from this source"), later
-taps go straight to the confirmation dialog. The update is never silent.
-versionCode must increase with every published package: Android refuses
-downgrades at install-commit, and the installer's wording for that refusal
-is generic ("App not installed as package appears to be invalid.") — not a
-sign of a broken file.
-The bootstrap is inherently out-of-band: an install old enough to predate
-the opening cannot install its own successor. Consequences, accepted:
-versioned file names keep releases distinguishable, and removing an old
-package from the server removes it from the Libraries at the next
-successful sync (§5).
+keystore. The website manifest declares `REQUEST_INSTALL_PACKAGES` — modern
+installers reject the handoff silently without it (found and fixed
+on-device, v1.7) — and the user still confirms every install: the first tap
+asks for the per-app "Install unknown apps" consent ("Allow from this
+source"), later taps go straight to the confirmation dialog. The update is
+never silent. The Play variant removes that permission and the
+package-archive query. versionCode must increase with every published
+package: Android refuses downgrades at install-commit, and the installer's
+wording for that refusal is generic ("App not installed as package appears
+to be invalid.") — not a sign of a broken file. The bootstrap is inherently
+out-of-band: an install old enough to predate the opening cannot install
+its own successor. Consequences, accepted: versioned file names keep
+releases distinguishable, and removing an old package from the server
+removes it from the Libraries at the next successful sync (§5).
 
 ## 11. Acceptance criteria
 
@@ -911,12 +943,12 @@ successful sync (§5).
 26. An image file opens in a viewer or shows the generic "no application
     found" dialog; opening a file never fails silently.
 27. The app package delivered through the manifest opens Android's package
-    installer (the §10 update channel); the first install asks for the
-    per-app "Install unknown apps" consent, later installs go straight to
-    the confirmation; after an install, content, the persisted API key, and
-    the cooldown survive. *(Verified end-to-end on the emulator, including
-    consent and install; the on-device repetition comes with the first
-    real update.)*
+    installer (the §10 update channel, website flavor); the first install
+    asks for the per-app "Install unknown apps" consent, later installs go
+    straight to the confirmation; after an install, content, the persisted
+    API key, and the cooldown survive. *(Verified end-to-end on the emulator,
+    including consent and install; the on-device repetition comes with the
+    first real update.)*
 28. Tapping the Sync symbol opens the sync detail popup: the last attempt
     (in progress / completed at / failed at / never), live file progress
     while running, the last successful synchronization, and a plain
@@ -927,6 +959,11 @@ successful sync (§5).
     open and network-available triggers perform no synchronization or
     greeting probe, only manual Sync works, and the switch survives a
     restart.
+30. The Play build filters `.apk` entries from the validated manifest
+    (case-insensitive), never downloads packages, removes pre-existing
+    packages after a successful sync, and its merged manifest declares
+    neither `REQUEST_INSTALL_PACKAGES` nor the package-archive query; the
+    website build keeps the self-update channel unchanged.
 
 ## 12. Development instructions
 
