@@ -1505,7 +1505,7 @@ private fun SyncScreen(
 ) {
     val tick = rememberTickSeconds()
     // The cooldown is read first so the state line can react to it (§8):
-    // a fresh app open within five minutes of the last attempt must not
+    // a fresh app open within the cooldown of the last attempt must not
     // claim readiness while the button is still gated. `status` is a key
     // on purpose (0.0.6): the moment an attempt ends, the remaining time
     // is read fresh — not up to a second later on the next tick.

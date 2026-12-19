@@ -467,7 +467,7 @@ class SyncEngineTest {
     }
 
     @Test
-    fun `the cooldown skips a new attempt within five minutes`() {
+    fun `the cooldown skips a new attempt within the cooldown window`() {
         layout = before()
         val client = FakeClient(FakeEntry("Book.epub", bytes("book")))
         assertTrue(engine(client).attempt() is SyncOutcome.Success)
@@ -653,8 +653,8 @@ class SyncEngineTest {
         val book = FakeEntry("Book.epub", bytes("book"))
         val client = FakeClient(book)
         assertTrue(engine(client).attempt() is SyncOutcome.Success)
-        // Still inside the five-minute window (§4): without the clear this
-        // is CoolingDown, the state an upgraded installation used to inherit.
+        // Still inside the cooldown window (§4): without the clear this is
+        // CoolingDown, the state an upgraded installation used to inherit.
         store.clearLastSyncAttempt()
 
         assertTrue(engine(client).attempt() is SyncOutcome.Success)

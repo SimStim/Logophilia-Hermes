@@ -57,7 +57,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Emulator testing wedge (§4): 30-second sync cooldown.
+            buildConfigField("int", "SYNC_COOLDOWN_SECONDS", "30")
+        }
         release {
+            // Publication builds: the polite five-minute sync cooldown (§4).
+            buildConfigField("int", "SYNC_COOLDOWN_SECONDS", "300")
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

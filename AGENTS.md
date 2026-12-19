@@ -5,6 +5,8 @@ string work, read `docs/STRINGS.md` (it also records the release workflow).
 Use the relevant sections of `SPECIFICATION.md` as reference; it is long, so
 search it rather than reading it whole. `NOTES.md` is the dated session log —
 search it rather than reading it whole, and add new entries at the top.
+For device work, start the emulator in GUI mode unless it is already running
+(see **Emulator startup** below).
 
 ## Authority order
 
@@ -61,7 +63,8 @@ code first. Prose drifts, code does not.
   uninstalls it, so back up first. A debug build cannot be installed over a
   release-signed build without uninstalling; do not uninstall to work around
   that without asking. The working AVD is `medium_phone_36` (API 36), run in
-  GUI mode with `-gpu host`; the API 37 Play Store AVD never boots.
+  GUI mode with `-gpu host` (see **Emulator startup** below); the API 37 Play
+  Store AVD never boots.
 - **Release flow:** cutting a release never touches the emulator — no
   `installDebug`, no emulator relaunch. Release verification is static only:
   full unit test suite, `assembleRelease`, `apksigner verify`,
@@ -83,11 +86,39 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 `gradlew` lacks its executable bit in this checkout, so invoke it through
 `bash`. `bash ./gradlew installDebug` builds and installs in one step (the
-workflow used for string edits). Use `adb -s emulator-5554 ...` when more than one device
-is attached. The JVM unit tests are the whole test suite — there is no
-instrumentation test source set — and stay offline unless an API key is
-available. After a behaviour change, verify on the emulator when the change
-is visible, and say what was and was not checked.
+workflow used for string edits). The JVM unit tests are the whole test suite
+— there is no instrumentation test source set — and stay offline unless an
+API key is available. After a behaviour change, verify on the emulator when
+the change is visible, and say what was and was not checked.
+
+### Emulator startup
+
+The emulator is shared with the user: check first whether it is already
+running and leave it alone if so.
+
+Paths:
+- emulator binary: `/home/Ed/Android/Sdk/emulator/emulator`
+- adb (not on the default `PATH`): `/home/Ed/Android/Sdk/platform-tools/adb`
+- working AVD: `medium_phone_36` (API 36), files in
+  `/home/Ed/.android/avd/medium_phone_36.avd`
+
+```sh
+export PATH="/home/Ed/Android/Sdk/platform-tools:$PATH"
+adb devices   # if emulator-5554 is listed, it is already running — do not relaunch
+```
+
+If it is not running, start it in GUI mode on the desktop session
+(`DISPLAY=:0`, `WAYLAND_DISPLAY=wayland-1`) in the background — never
+`-no-window` — and wait for boot:
+
+```sh
+/home/Ed/Android/Sdk/emulator/emulator -avd medium_phone_36 -gpu host &
+adb wait-for-device
+adb shell getprop sys.boot_completed   # prints 1 when booted
+```
+
+Use `adb -s emulator-5554 ...` when more than one device is attached. Do not
+pass `-wipe-data` or relaunch a running instance; leave it running when done.
 
 ## Keeping docs honest
 

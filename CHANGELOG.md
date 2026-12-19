@@ -1,8 +1,55 @@
 # Changelog
 
 All notable changes to **Logophilia Hermes**. Format loosely follows
-[Keep a Changelog](https://keepachangelog.com/). The 0.1.0 release below
-ships the **0.0.10 → 0.1.0** update; single modifications are not released.
+[Keep a Changelog](https://keepachangelog.com/). The 0.1.1 release below
+ships the **0.1.0 → 0.1.1** update; single modifications are not released.
+
+## 0.1.1 — 2026-12-18
+
+### Added
+
+- **Settings destination and theme choice (§8).** A fourth bottom-navigation
+  tab opens Settings. Its Appearance card chooses **Light**, **Dark** or
+  **System** (the default), applies the choice immediately to the app colors,
+  Home logo variant and system bar icon appearance, and persists it in
+  `hermes_settings` across restarts.
+
+- **Automatic sync switch (§4, §8).** The Settings Behavior card adds a
+  binary **Automatic sync** switch, on by default for fresh installs
+  (preserving the original behavior). When off, no synchronization cycle is
+  triggered automatically on app open/foreground or network availability, and
+  the greeting probe does not run either — only the manual Sync action works.
+  The choice persists as `auto_sync_on_start` in `hermes_settings` and
+  survives restarts.
+
+- **Launch splash screen (§8).** The starting window now shows the Logophilia
+  wordmark in Rich Gold on the launcher-black background. Android 10/11 use a
+  centred 160 dp layer-list (`splash_background`), while Android 12+ use the
+  system splash-screen background and an inset `splash_wordmark` icon; light
+  and night themes show the same splash.
+
+### Changed
+
+- **Fixed brand light theme (§8).** Light mode now uses the Embers brand
+  light palette instead of dynamic wallpaper-derived Material 3 colors:
+  Pearled Ivory (`#F0E4D2`) background, the warm surface ladder, purple
+  primary (`#6F43A8`), cobalt secondary and copper tertiary. The Vault's
+  alternating row shade is dimmed to `#F8F0E5` so it sits closer to the ivory
+  background while remaining easy to follow.
+
+- **Fixed brand dark theme (§8).** Dark mode now uses a fixed palette instead
+  of dynamic wallpaper colors: jet-black background (`#000000`), Pearled
+  Ivory default text ink (`#F0E4D2`), Pantone Anthracite (`#28282D`)
+  alternating Vault rows, and Rich Gold (`#C8B273`) for the Vault highlight
+  row (with black ink) and primary actions. Selected chips and the
+  bottom-navigation pill use Anthracite with Pearled Ivory ink; cards, the
+  navigation bar and dialogs use neutral near-black surfaces.
+
+- **Build-type sync cooldown.** Release/publication builds keep the
+  five-minute cooldown, while debug/emulator builds now use a 30-second
+  cooldown via `BuildConfig.SYNC_COOLDOWN_SECONDS` in `app/build.gradle.kts`
+  (`COOLDOWN_MILLIS` derives from it), so testing no longer needs a source
+  edit between debug and release.
 
 ## 0.1.0 — 2026-12-13
 

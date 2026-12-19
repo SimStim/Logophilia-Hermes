@@ -1,5 +1,6 @@
 package eu.logophilia.hermes.sync
 
+import eu.logophilia.hermes.BuildConfig
 import eu.logophilia.hermes.api.ApiException
 import eu.logophilia.hermes.api.ManifestEntry
 import eu.logophilia.hermes.api.SyncClient
@@ -7,10 +8,12 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * The five-minute cooldown between attempts, regardless of outcome (§4) —
- * a shipping behavior, not a testing knob. Compile-time only (§2).
+ * The cooldown between attempts, regardless of outcome (§4), supplied by the
+ * build type: 30 seconds for debug/emulator builds and five minutes for
+ * release/publication builds (`BuildConfig.SYNC_COOLDOWN_SECONDS` in
+ * `app/build.gradle.kts`).
  */
-const val COOLDOWN_MILLIS = 5L * 60 * 1000
+val COOLDOWN_MILLIS: Long = BuildConfig.SYNC_COOLDOWN_SECONDS * 1000L
 
 /** §5 Phase C 1: the per-commit gate re-check refused — the attempt stops. */
 internal const val NETWORK_GATE_LOST_MESSAGE =
@@ -53,7 +56,7 @@ sealed class SyncOutcome {
         /** No validated unmetered network (§4 Network gate). */
         object NoQualifyingNetwork : Skipped()
 
-        /** The five-minute cooldown is still running (§4). */
+        /** The cooldown (§4, build-type duration) is still running. */
         data class CoolingDown(val remainingMillis: Long) : Skipped()
 
         /** A synchronization operation is already running (single-flight, §4). */

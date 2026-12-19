@@ -1,7 +1,10 @@
 # Logophilia Hermes — Specification
 
-**Version 2.16 — 2026-12-18.** Supersedes `design outline.md`,
-which is kept for reference only and will be abandoned. v2.16 adds the
+**Version 2.17 — 2026-12-18.** Supersedes `design outline.md`,
+which is kept for reference only and will be abandoned. v2.17 moves the sync
+cooldown into build configuration (`BuildConfig.SYNC_COOLDOWN_SECONDS` in
+`app/build.gradle.kts`): debug/emulator builds use 30 seconds and
+release/publication builds use five minutes. v2.16 adds the
 Behavior card to Settings with a binary Automatic sync switch (on by default
 for fresh installs): when off, neither the app-open trigger nor network
 availability starts an automatic synchronization or greeting probe — only the
@@ -310,8 +313,7 @@ attempted:
   process does not make a later foreground return attempt automatically.
 - When a qualifying network (§ Network gate) becomes available while the
   application is running.
-- Manually, by the user — obeying the same five-minute cooldown
-  (§ Five-minute cooldown).
+- Manually, by the user — obeying the same cooldown (§ Cooldown).
 
 When the switch is off, no synchronization cycle is triggered automatically —
 neither on app open/foreground nor on network availability — and the
@@ -334,7 +336,14 @@ unmetered; no finer client-side signal exists.
 If no qualifying network is available, show the existing local library and
 skip synchronization.
 
-### Five-minute cooldown
+### Cooldown
+
+The cooldown duration is a build-type wedge in `app/build.gradle.kts`
+(`BuildConfig.SYNC_COOLDOWN_SECONDS`): **debug/emulator builds use 30
+seconds** for a fast testing loop, and **release/publication builds use five
+minutes** (300 seconds) as the shipping politeness policy. `COOLDOWN_MILLIS`
+in `sync/SyncEngine.kt` derives from that field; no source edit is needed to
+switch between debug and release durations.
 
 The `lastSyncAttempt` timestamp is persisted (SharedPreferences) and
 survives application restarts. It is written when an actual synchronization
@@ -349,13 +358,13 @@ text, finish time — when it ends. A record left unfinished by a killed
 process is reported at the next start as a failed attempt (the vault may be
 incomplete), without touching the cooldown timestamp.
 
-A new attempt is permitted only if at least five minutes have elapsed since
-the previous attempt — regardless of the previous attempt's outcome
-(success, empty manifest, invalid manifest, download failure, checksum
-mismatch, extraction failure, server error, network interruption). The
-reason does not matter: the API gets at least five minutes of breathing
-room. The cooldown exists to protect the server (e.g. after a restart) from
-request stampedes, not to police users.
+A new attempt is permitted only if at least the build's cooldown duration
+has elapsed since the previous attempt — regardless of the previous
+attempt's outcome (success, empty manifest, invalid manifest, download
+failure, checksum mismatch, extraction failure, server error, network
+interruption). The reason does not matter: in release builds the API gets at
+least five minutes of breathing room. The cooldown exists to protect the
+server (e.g. after a restart) from request stampedes, not to police users.
 
 One exception: when the application starts and the stored version marker
 differs from the running version — an update, or a first install where
@@ -821,7 +830,7 @@ Invariants:
 - Never delete local content merely because an API request failed.
 - Never overwrite valid content with an unverified file.
 - Never run simultaneous synchronization operations.
-- Respect the five-minute cooldown in every failure scenario.
+- Respect the cooldown in every failure scenario.
 
 ## 10. Distribution and release
 
@@ -874,9 +883,10 @@ successful sync (§5).
 9. File removed from the server: removed locally after a successful sync.
 10. Corrupted manifest: all existing content preserved.
 11. Server unavailable: content preserved; Wi-Fi indicator amber.
-12. App reopened within five minutes: no synchronization attempt (the
-    greeting status probe is permitted; no manifest or download requests).
-13. App reopened after five minutes: synchronization is attempted.
+12. App reopened within the cooldown (five minutes in release builds, 30
+    seconds in debug builds): no synchronization attempt (the greeting
+    status probe is permitted; no manifest or download requests).
+13. App reopened after the cooldown: synchronization is attempted.
 14. No unmetered network: no synchronization; indicator red.
 15. Unmetered network returns while the app is open: synchronization starts
     if the cooldown permits.

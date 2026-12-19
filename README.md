@@ -41,8 +41,10 @@ sufficient for synchronization.
 ## Synchronization at a glance
 
 - **Wi-Fi only** — content is never downloaded over mobile data.
-- **Five-minute cooldown** between synchronization attempts, regardless of
-  the previous attempt's outcome; the timestamp survives app restarts.
+- **Cooldown** between synchronization attempts, regardless of the previous
+  attempt's outcome; the timestamp survives app restarts. Debug/emulator
+  builds use 30 seconds, release/publication builds use five minutes
+  (`BuildConfig.SYNC_COOLDOWN_SECONDS` in `app/build.gradle.kts`).
 - **Automatic sync switch** — on by default; when off in Settings, nothing
   synchronizes automatically on app open/foreground or network availability —
   only manual Sync works.
@@ -120,7 +122,7 @@ which supersedes [design outline.md](design%20outline.md)).
   classification (Books/Music/Documents/Other, sidecars, ZIP markers), guarded
   ZIP extraction (ZIP Slip containment, entry/size limits), the engine's
   phases A–E as a transactional operation, network gate (validated unmetered
-  only), five-minute cooldown persisted in SharedPreferences, single-flight,
+  only), cooldown persisted in SharedPreferences, single-flight,
   Temp discipline, and the app wiring (coordinator, open and network
   triggers). 50+ unit tests; live end-to-end sync against the real API
   including a real OST extraction (opt-in via `HERMES_LIVE_SYNC=full`).
@@ -276,3 +278,7 @@ which supersedes [design outline.md](design%20outline.md)).
   original behavior). When off, no automatic sync cycle or greeting probe
   runs on app open/foreground or network availability; only manual Sync
   works. The setting persists as `auto_sync_on_start` in `hermes_settings`.
+- **Build-type cooldown (spec v2.17).** The sync cooldown now comes from
+  `BuildConfig.SYNC_COOLDOWN_SECONDS` in `app/build.gradle.kts`: debug builds
+  (emulator testing) use 30 seconds and release builds use five minutes
+  (300 seconds); `COOLDOWN_MILLIS` in `sync/SyncEngine.kt` derives from it.
