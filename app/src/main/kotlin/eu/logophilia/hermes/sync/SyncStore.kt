@@ -8,8 +8,9 @@ package eu.logophilia.hermes.sync
  * previous record. The timestamp is written when an actual synchronization
  * attempt FINISHES (success or failure alike; 0.0.6 — the cooldown then counts
  * from the end of the last attempt, so a long attempt on a slow connection
- * cannot be followed by a new one without a gap). The only other persisted
- * state in the app is the greeting-renewed API key (§3.5, api/ApiKeyStore.kt).
+ * cannot be followed by a new one without a gap). The greeting-renewed API key
+ * (§3.5, api/ApiKeyStore.kt) and the Settings preferences (§8,
+ * ui/SettingsStore.kt) live in their own stores.
  */
 interface SyncStore {
 

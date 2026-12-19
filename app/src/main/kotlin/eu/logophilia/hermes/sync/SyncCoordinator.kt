@@ -44,11 +44,15 @@ data class SyncStatus(
  *
  * The engine enforces the gate, the cooldown and single-flight, so a burst
  * of trigger events results in at most one attempt and harmless skips.
+ * [autoSyncEnabled] is the Settings automatic-sync switch (§8, default on):
+ * when it returns false, the automatic open/network triggers skip entirely
+ * and only [requestSync] can run an attempt.
  */
 class SyncCoordinator(
     private val engine: SyncEngine,
     private val networkGate: () -> Boolean,
     private val greeting: () -> GreetingResult,
+    private val autoSyncEnabled: () -> Boolean = { true },
 ) {
 
     private val executor =
@@ -102,17 +106,26 @@ class SyncCoordinator(
      */
     private var openTriggerArmed = true
 
-    /** §4 trigger: application opened, once per process (see [openTriggerArmed]). */
+    /**
+     * §4 trigger: application opened, once per process (see [openTriggerArmed]).
+     * The process-open arm is consumed even when automatic sync is off, so
+     * enabling the switch later in the same process does not turn a later
+     * background return into an automatic attempt.
+     */
     fun onOpen() {
         if (!openTriggerArmed) return
         openTriggerArmed = false
+        if (!autoSyncEnabled()) return
         request()
     }
 
     /** §4 trigger: a qualifying network became available while running. */
-    fun onNetworkAvailable() = request()
+    fun onNetworkAvailable() {
+        if (!autoSyncEnabled()) return
+        request()
+    }
 
-    /** §4: manual synchronization obeys the same cooldown. */
+    /** §4: manual synchronization always works and obeys the same cooldown. */
     fun requestSync() = request()
 
     /** Last attempt time from the persisted store (§8 Sync screen). */

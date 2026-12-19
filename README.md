@@ -29,8 +29,9 @@ It is **not**:
 - **Networking:** native Android HTTP networking / OkHttp
 - **JSON:** Kotlin serialization
 - **State:** a persisted timestamp (`lastSyncAttempt`), the last-attempt
-  journal and the last-success time, and the current API key; no user
-  preferences, no settings screens
+  journal and the last-success time, the current API key, the selected
+  theme (Light, Dark or System in Settings), and the Automatic sync switch
+  (default on); no other user preferences
 - **File sharing:** Android Intents and FileProvider
 
 No bundled networking binaries, no Room/SQLite database, no unnecessary
@@ -42,6 +43,9 @@ sufficient for synchronization.
 - **Wi-Fi only** — content is never downloaded over mobile data.
 - **Five-minute cooldown** between synchronization attempts, regardless of
   the previous attempt's outcome; the timestamp survives app restarts.
+- **Automatic sync switch** — on by default; when off in Settings, nothing
+  synchronizes automatically on app open/foreground or network availability —
+  only manual Sync works.
 - **Manifest-driven** — the remote manifest with SHA-256 checksums is
   authoritative; unchanged files are left untouched, new and changed files are
   downloaded, verified, and committed one by one (incremental per-file commit:
@@ -246,3 +250,29 @@ which supersedes [design outline.md](design%20outline.md)).
   timestamps follow the device locale and 12/24-hour setting. After an
   update, the app clears the old cooldown so the first start verifies the
   vault at once instead of reporting it as never synchronized.
+- **Splash screen (spec v2.13).** The launch window now shows the Logophilia
+  wordmark in Rich Gold on the launcher-black background instead of a blank
+  surface: Android 10/11 use a centred 160 dp layer-list (`splash_background`)
+  as the window background, Android 12+ use the system splash-screen
+  background and an inset `splash_wordmark` icon; light and night match.
+- **Embers light theme (spec v2.13).** Light mode now uses the fixed Embers
+  brand light palette instead of dynamic wallpaper colors: Pearled Ivory
+  background, warm surface ladder, purple primary and cobalt/copper accents,
+  with the Vault's alternating row shade dimmed to `#F8F0E5` so it sits closer
+  to ivory. Dark mode was unchanged at that point and is now defined by the
+  fixed dark theme below.
+- **Settings and theme choice (spec v2.14).** A fourth bottom-navigation
+  destination holds the app's persisted preferences. The Appearance card
+  chooses Light, Dark or System (default); the resolved theme applies
+  immediately to colors, the Home logo and system bar icons, and the choice
+  lives in `hermes_settings` and survives restarts.
+- **Dark theme (spec v2.15).** Dark mode now uses a fixed brand palette
+  instead of dynamic wallpaper colors: jet-black background (`#000000`),
+  Pearled Ivory default ink (`#F0E4D2`), Pantone Anthracite alternating Vault
+  rows (`#28282D`), and Rich Gold (`#C8B273`) for the Vault highlight row
+  (black ink on gold) and primary actions.
+- **Automatic sync switch (spec v2.16).** The Settings Behavior card adds a
+  binary **Automatic sync** switch, on by default for fresh installs (the
+  original behavior). When off, no automatic sync cycle or greeting probe
+  runs on app open/foreground or network availability; only manual Sync
+  works. The setting persists as `auto_sync_on_start` in `hermes_settings`.

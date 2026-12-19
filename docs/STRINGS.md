@@ -46,6 +46,20 @@ different signing identity.
 | `tab_home` | Home | Bottom nav label, Home icon description |
 | `tab_library` | Vault | Bottom nav label, Library icon description |
 | `tab_sync` | Sync | Bottom nav label, Sync icon description |
+| `tab_settings` | Settings | Bottom nav label, Settings icon description |
+
+### Settings (§8)
+
+| Name | Value | Where it appears |
+|---|---|---|
+| `settings_appearance` | Appearance | Settings page section label (rendered uppercase) |
+| `settings_theme` | Theme | Settings page theme option heading |
+| `settings_theme_light` | Light | Theme radio choice: fixed light theme |
+| `settings_theme_dark` | Dark | Theme radio choice: dark theme |
+| `settings_theme_system` | System | Theme radio choice: follow the device setting (default) |
+| `settings_behavior` | Behavior | Settings page Behavior card section label (rendered uppercase) |
+| `settings_auto_sync_title` | Automatic sync | Switch row title (binary switch, default on) |
+| `settings_auto_sync_detail` | Synchronize automatically when the app opens or returns to the foreground, on an unmetered network and outside the cooldown. When off, only manual Sync runs. | Switch row explanatory text |
 
 ### Content category labels (§8)
 

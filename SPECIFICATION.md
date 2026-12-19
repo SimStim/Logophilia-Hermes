@@ -1,7 +1,23 @@
 # Logophilia Hermes — Specification
 
-**Version 2.12 — 2026-12-13.** Supersedes `design outline.md`,
-which is kept for reference only and will be abandoned. v2.12 adopts standard
+**Version 2.16 — 2026-12-18.** Supersedes `design outline.md`,
+which is kept for reference only and will be abandoned. v2.16 adds the
+Behavior card to Settings with a binary Automatic sync switch (on by default
+for fresh installs): when off, neither the app-open trigger nor network
+availability starts an automatic synchronization or greeting probe — only the
+manual Sync action runs. v2.15 gives dark mode
+a fixed brand palette: jet-black background, Pearled Ivory default ink,
+Pantone Anthracite alternating Vault rows, and Rich Gold for the Vault
+highlight row and primary actions. v2.14 adds the
+Settings destination to the bottom navigation with the app's one persisted
+preference, the Light/Dark/System theme choice (System by default); the
+resolved choice drives the theme, logo and system bar icons immediately. v2.13
+adds the launch
+splash: the starting window is the launcher-black surface with the centred
+Rich Gold wordmark (`splash_background` on Android 10/11,
+`windowSplashScreen*` on Android 12+); light mode now uses the Embers brand
+light palette (Pearled Ivory background, warm surface ladder), while dark mode
+is unchanged. v2.12 adopts standard
 Android back navigation — the Vault up-arrow is removed, and Back pops one
 folder level in the Vault, returns to Home from every other page, and asks
 for confirmation on Home — and turns the Sync popup into a persisted
@@ -125,12 +141,16 @@ Deliberately absent:
 - No bundled networking binaries (curl etc.); Android provides everything.
 - No Room/SQLite database. The local filesystem and the API manifest are
   sufficient for synchronization.
-- No persisted user preferences. There is no theme selector (the app always
-  follows the system theme) and no configurable endpoints or keys. The only
-  persisted state in the entire app is the synchronization journal — the
-  `lastSyncAttempt` timestamp (§4), the last attempt record and the last
-  success time (§8) — and the greeting-renewed API key (§3.5). The journal
-  keeps no history: one attempt record, overwritten by the next attempt.
+- Two user preferences, both in Settings (§8) and persisted in a private
+  `SharedPreferences` file (`hermes_settings`): the Light/Dark/System theme
+  choice (key `theme`, default System) and the Automatic sync switch (key
+  `auto_sync_on_start`, default on — matching the original automatic
+  behavior). There are no other preferences and no configurable endpoints or
+  keys. The other persisted state in the app is the synchronization journal
+  — the `lastSyncAttempt` timestamp (§4), the last attempt record and the
+  last success time (§8) — and the greeting-renewed API key (§3.5). The
+  journal keeps no history: one attempt record, overwritten by the next
+  attempt.
 - No Auto Backup: `android:allowBackup="false"`, with matching
   `dataExtractionRules`. A restored months-old vault is worthless when the
   manifest is authoritative; excluding content from backups also keeps
@@ -276,20 +296,29 @@ greet-first + wait/restart cycle is all the self-healing there is.
 
 ### Triggers
 
-Synchronization is attempted:
+The Settings Automatic sync switch (§8) governs every automatic trigger; it
+is on by default (fresh installs and existing installations with no stored
+value), preserving the original behavior. When on, synchronization is
+attempted:
 
 - When the application is opened — once per process: returning from the
   overview or another app, turning the screen off and on, or a rotation
   (which recreates the activity, not the process) does not attempt again. A
   process killed in the background relaunches armed, so a relaunch reads as
-  an open.
+  an open. The once-per-process arm is consumed on the first open even if
+  the switch is off at that time, so turning the switch on later in the same
+  process does not make a later foreground return attempt automatically.
 - When a qualifying network (§ Network gate) becomes available while the
   application is running.
 - Manually, by the user — obeying the same five-minute cooldown
   (§ Five-minute cooldown).
 
-No periodic background synchronization. No polling; connectivity changes are
-detected through Android's native callbacks.
+When the switch is off, no synchronization cycle is triggered automatically —
+neither on app open/foreground nor on network availability — and the
+greeting probe does not run either, since it is the first network step of a
+trigger. Only the manual Sync action runs (still obeying the network gate
+and cooldown). No periodic background synchronization. No polling;
+connectivity changes are detected through Android's native callbacks.
 
 ### Network gate
 
@@ -631,10 +660,27 @@ and any failure card on the right. While the last attempt failed, the
 glance; because the outcome is part of the persisted journal, the red
 survives a restart until the next attempt overwrites the record.
 
-### The info popup (replaces About/Settings)
+### Settings
 
-Application information and version; there are no user preferences — the app
-always follows the system theme (§2). The popup opens by tapping the
+The fourth bottom-navigation destination holds the app's persisted user
+preferences in two cards. The "Appearance" card shows a **Theme** heading
+and three radio choices — **Light** (fixed Embers light palette), **Dark**
+(fixed brand dark palette) and **System** (follows the device setting; the
+default). Tapping a row applies the theme immediately across the app —
+colors, Home logo variant and system bar icon appearance — and persists the
+choice in `hermes_settings`; an unknown or absent stored value falls back to
+System. The "Behavior" card holds a single binary switch, **Automatic sync**
+(default on for fresh installs), which enables or disables automatic
+synchronization on app open/foreground and network availability; when off,
+no automatic sync cycle (or greeting probe) runs and only manual Sync works
+(§4). The switch applies immediately to subsequent triggers and persists as
+`auto_sync_on_start` in `hermes_settings`. The page is vertically scrollable
+and follows the standard back navigation (non-Home destination: Back returns
+to Home).
+
+### The info popup (replaces About)
+
+Application information and version. The popup opens by tapping the
 logophilia logo on Home, and the same popup appears automatically once per
 new version on a cold start — first installs included. Content, top to
 bottom: the full app name "Logophilia Hermes" as the title (the popup does
@@ -650,7 +696,7 @@ Mechanics: a version marker in the app's private storage
 only, never on waking, tab switches or rotations. A mismatch (upgrade or
 absent first-install marker) writes the current version immediately and
 flags the popup, so it shows at most once per version. The bottom
-navigation therefore has three destinations: Home, Library, Sync.
+navigation therefore has four destinations: Home, Library, Sync, Settings.
 
 ### Visual identity
 
@@ -667,9 +713,39 @@ OFL, is needed to regenerate: the bundled copy is the latin subset).
 Resolution-independent on every density; the launcher's adaptive icon
 insets the light variant, so the launcher picks the vector up
 automatically. The historical raster logos from the website remain in
-`art/` for reference. The app always follows the system theme; the
-matching variant is used automatically. No logo is fetched from the
-website at runtime.
+`art/` for reference. The matching variant follows the resolved theme
+(selected Light/Dark, or System following the device). No logo is fetched
+from the website at runtime.
+
+Launch splash: the app starts on the launcher's black (`#000000`) with the
+centred Rich Gold wordmark (`app_logo_dark`). Android 10/11 use
+`windowBackground = @drawable/splash_background`, a layer-list of the black
+background and the wordmark at 160 dp. Android 12+ use
+`windowSplashScreenBackground = @color/ic_launcher_background` and
+`windowSplashScreenAnimatedIcon = @drawable/splash_wordmark`, an inset of the
+wordmark by 22% on every side so it fits inside the system's circular splash
+icon mask without clipping. Both light and night themes show the same splash.
+
+Light theme: the app uses the Embers brand light palette
+(`ui/theme/Color.kt`): Pearled Ivory (`#F0E4D2`) background, the warm
+`LightSurface` / surface-container ladder, purple primary (`#6F43A8`),
+cobalt secondary and copper tertiary, in Material 3 contrast roles. Light
+mode no longer derives colors from the system wallpaper. The
+`surfaceContainerLowest` role — used for the Vault's alternating row shade —
+is dimmed from Embers' `#FFFDF8` to `#F8F0E5`, halfway toward Pearled Ivory,
+so the stripes stay distinct without dominating the list.
+
+Dark theme: the app uses a fixed brand dark palette (`ui/theme/Color.kt`),
+never dynamic or wallpaper-derived colors: a jet-black background
+(`#000000`) with Pearled Ivory (`#F0E4D2`) default text ink; the Vault's
+alternating row shade (`surfaceContainerLowest`) is Pantone Anthracite
+(`#28282D`); the Vault highlight row (`primaryContainer` / `onPrimaryContainer`)
+is Rich Gold (`#C8B273`) with black ink; and primary actions, selected radio
+controls and section labels use Rich Gold with black ink (`primary` /
+`onPrimary`). Secondary containers (selected Vault chips, the bottom-nav
+selection pill) are Anthracite with Pearled Ivory ink; cards and the bottom
+navigation use the neutral dark surface ladder (`#111114` / `#1C1C20`);
+failure colors use a legible pink/maroon error pair on the black surfaces.
 
 Typography: the app bundles **EB Garamond** (body) and **Comfortaa**
 (headings and the label tier — buttons, chips, navigation labels) as
@@ -811,8 +887,8 @@ successful sync (§5).
     endless retries.
 18. EPUB without an installed reader: Moon+ Reader installation offered.
 19. Audio without an installed player: suitable installation suggestion.
-20. Appearance follows the system theme in both light and dark, including
-    logo selection.
+20. Appearance follows the selected theme (System by default) in both light
+    and dark, including logo selection; the choice persists across restarts.
 21. All synchronized content remains available offline.
 22. No downloads over metered connections under any circumstances.
 23. ZIP marker matches the manifest checksum: no re-download and no
@@ -837,6 +913,10 @@ successful sync (§5).
     statement whether the vault is complete enough to export. The attempt
     record survives a restart, and an attempt cut off by a killed process
     reads as failed at the next start.
+29. Automatic sync defaults on for a fresh install; with the switch off, app
+    open and network-available triggers perform no synchronization or
+    greeting probe, only manual Sync works, and the switch survives a
+    restart.
 
 ## 12. Development instructions
 
@@ -866,7 +946,7 @@ keeps its existing behavior (§7: open with handlers).
 
 - **Destination:** the system folder picker (`ACTION_OPEN_DOCUMENT_TREE`)
   asks on every copy; nothing is remembered and no permission is held
-  between copies (§2: no preferences). On Android 13+ the picker itself
+  between copies. On Android 13+ the picker itself
   blocks whole top-level locations such as the Download root — the user
   picks a concrete folder, which the picker's own dialog confirms with a
   one-time access grant for the copy.
@@ -892,8 +972,8 @@ keeps its existing behavior (§7: open with handlers).
 
 ## 14. Storage control
 
-The user can stop synchronizing an item to free private storage (§2: no
-settings — the controls live in the vault rows).
+The user can stop synchronizing an item to free private storage (the
+storage controls live in the vault rows).
 
 - **Control:** a trailing `⋮` menu on every Vault row offers Export (§13);
   top-level rows also offer Remove. Marked-off items are greyed with

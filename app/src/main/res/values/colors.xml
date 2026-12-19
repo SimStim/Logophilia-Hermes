@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Launcher icon background: white, so the black-on-transparent light
-         logo (art/logo-light.png) reads on any home screen. -->
+    <!-- Launcher icon and splash background: black, so the Rich Gold logo
+         reads on any home screen (v2.2, user-chosen). -->
     <color name="ic_launcher_background">#000000</color>
 </resources>

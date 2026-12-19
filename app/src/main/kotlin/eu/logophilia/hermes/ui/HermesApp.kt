@@ -9,7 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -87,6 +86,8 @@ import eu.logophilia.hermes.sync.WifiIndicator
 import eu.logophilia.hermes.ui.theme.IndicatorAmber
 import eu.logophilia.hermes.ui.theme.IndicatorBlue
 import eu.logophilia.hermes.ui.theme.IndicatorGreen
+import eu.logophilia.hermes.ui.theme.LocalHermesDarkTheme
+import eu.logophilia.hermes.ui.theme.ThemeMode
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -107,6 +108,7 @@ private enum class Section(val labelRes: Int, val iconRes: Int) {
     Home(R.string.tab_home, R.drawable.ic_tab_home),
     Library(R.string.tab_library, R.drawable.ic_tab_library),
     Sync(R.string.tab_sync, R.drawable.ic_tab_sync),
+    Settings(R.string.tab_settings, R.drawable.ic_tab_settings),
 }
 
 private fun Category.pluralLabelRes(): Int = when (this) {
@@ -144,16 +146,21 @@ private fun CategoryChip(
 }
 
 /**
- * Application shell with the three destinations from SPECIFICATION.md §8
- * (Home, Library, Sync — the former About tab became the info popup). All
- * state flows from the [SyncCoordinator]; the filesystem is only read
- * off the main thread.
+ * Application shell with the four destinations from SPECIFICATION.md §8
+ * (Home, Library, Sync, Settings — the former About tab became the info
+ * popup). All state flows from the [SyncCoordinator]; the filesystem is only
+ * read off the main thread. The theme choice is owned by [ThemeStore] and
+ * passed in by MainActivity.
  */
 @Composable
 fun HermesApp(
     coordinator: SyncCoordinator,
     contentLayout: ContentLayout,
     showAboutPopupOnStart: Boolean = false,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeModeChange: (ThemeMode) -> Unit = {},
+    autoSyncOnStart: Boolean = true,
+    onAutoSyncOnStartChange: (Boolean) -> Unit = {},
 ) {
     var current by rememberSaveable { mutableStateOf(Section.Home) }
     var libraryCategory by rememberSaveable { mutableStateOf(Category.Books.name) }
@@ -410,6 +417,15 @@ fun HermesApp(
                     .fillMaxSize()
                     .padding(innerPadding),
             )
+            Section.Settings -> SettingsScreen(
+                themeMode = themeMode,
+                onThemeModeChange = onThemeModeChange,
+                autoSyncOnStart = autoSyncOnStart,
+                onAutoSyncOnStartChange = onAutoSyncOnStartChange,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            )
         }
     }
 
@@ -473,12 +489,11 @@ fun HermesApp(
         )
     }
     if (showAboutPopup) {
-        // §8: the info popup that replaced the About tab (and §2's "no
-        // settings, the app follows the system theme" lives here now). The
-        // same AlertDialog as every other popup in the app; the Home logo's
-        // tap opens it and the application's cold-start check seeds it once
-        // per new version. The logophilia logo is not repeated inside, so
-        // the full name titles the popup.
+        // §8: the info popup that replaced the About tab. The same
+        // AlertDialog as every other popup in the app; the Home logo's tap
+        // opens it and the application's cold-start check seeds it once per
+        // new version. The logophilia logo is not repeated inside, so the
+        // full name titles the popup.
         AlertDialog(
             onDismissRequest = { showAboutPopup = false },
             title = { Text(stringResource(R.string.app_name)) },
@@ -1048,7 +1063,7 @@ private fun HomeIdentity(
 ) {
     Image(
         painter = painterResource(
-            if (isSystemInDarkTheme()) R.drawable.app_logo_dark else R.drawable.app_logo_light,
+            if (LocalHermesDarkTheme.current) R.drawable.app_logo_dark else R.drawable.app_logo_light,
         ),
         contentDescription = stringResource(R.string.app_name),
         modifier = Modifier

@@ -11,6 +11,7 @@ import eu.logophilia.hermes.sync.ContentLayout
 import eu.logophilia.hermes.sync.SharedPreferencesSyncStore
 import eu.logophilia.hermes.sync.SyncCoordinator
 import eu.logophilia.hermes.sync.SyncEngine
+import eu.logophilia.hermes.ui.SettingsStore
 
 /**
  * Owns the application-wide synchronization machinery (SPECIFICATION.md §4):
@@ -21,6 +22,9 @@ class HermesApplication : Application() {
 
     /** The private content root, shared by the engine and the UI (§6, §8). */
     val contentLayout: ContentLayout by lazy { ContentLayout(filesDir) }
+
+    /** §2, §8: persisted theme and automatic-sync preferences ("hermes_settings"). */
+    val settingsStore: SettingsStore by lazy { SettingsStore(this) }
 
     /**
      * §8: whether the About popup (full name, version, description, latest
@@ -49,13 +53,15 @@ class HermesApplication : Application() {
             ),
             networkGate = gate,
             greeting = { api.probeGreeting() },
+            autoSyncEnabled = { settingsStore.autoSyncOnStart.value },
         )
     }
 
     override fun onCreate() {
         super.onCreate()
         // §8: the version marker lives in its own small store, next to the
-        // API-key ("hermes_api") and sync ("hermes_sync") stores. A mismatch
+        // API-key ("hermes_api"), sync ("hermes_sync") and settings
+        // ("hermes_settings") stores. A mismatch
         // — an upgrade, or the absent marker of a first install — writes the
         // current version and flags the popup for this process's UI.
         val aboutPrefs = getSharedPreferences(ABOUT_PREFS_NAME, Context.MODE_PRIVATE)

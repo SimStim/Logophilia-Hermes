@@ -8,8 +8,8 @@ import android.os.Build
 /**
  * The persisted synchronization journal in SharedPreferences: the
  * `lastSyncAttempt` timestamp (§4), the last attempt record and the last
- * success time (§8). Together with the API-key store (§3.5) this is all the
- * persisted state in the application (SPECIFICATION.md §2).
+ * success time (§8). The API-key store (§3.5) and Settings preferences (§8)
+ * are the other persisted stores (SPECIFICATION.md §2).
  */
 class SharedPreferencesSyncStore(context: Context) : SyncStore {
 

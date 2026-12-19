@@ -19,13 +19,13 @@ import androidx.compose.ui.graphics.Color
  *
  * The one-time reveal marker (§8) is deliberately not listed here: it uses
  * the theme's `primaryContainer` / `onPrimaryContainer` roles, so its
- * contrast follows the light/dark (and dynamic) color scheme.
+ * contrast follows the light/dark color scheme.
  *
  * The failure red and the neutral placeholder are deliberately not fixed
  * here: they use MaterialTheme.colorScheme.error and .outline so they always
  * contrast with the surrounding light/dark theme. Every other color in the
- * app (backgrounds, text, chips, surfaces) follows the Material 3 color
- * scheme — on Android 12+ derived from the system wallpaper (HermesTheme).
+ * app (backgrounds, text, chips, surfaces) follows the fixed light and dark
+ * brand palettes in `HermesTheme`.
  */
 val IndicatorGreen = Color(0xFF36482e)
 val IndicatorAmber = Color(0xFFc8b273)

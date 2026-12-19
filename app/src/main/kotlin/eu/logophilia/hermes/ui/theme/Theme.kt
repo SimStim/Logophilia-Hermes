@@ -1,20 +1,23 @@
 package eu.logophilia.hermes.ui.theme
 
-import android.os.Build
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontStyle
+import androidx.core.view.WindowCompat
 import eu.logophilia.hermes.R
 
 /**
@@ -77,24 +80,114 @@ private fun hermesTypography(): Typography {
 }
 
 /**
- * Application theme. There is no theme selector (SPECIFICATION.md §2): the
- * app always follows the system dark/light setting, with dynamic color where
- * the platform offers it.
+ * Light mode uses the fixed Embers brand light palette (SPECIFICATION.md §8
+ * Visual identity).
+ */
+private val HermesLightColors = lightColorScheme(
+    primary = LightPrimary,
+    onPrimary = Color.White,
+    primaryContainer = LightPrimaryContainer,
+    onPrimaryContainer = LightOnPrimaryContainer,
+    secondary = LightSecondary,
+    onSecondary = Color.White,
+    secondaryContainer = LightSecondaryContainer,
+    onSecondaryContainer = LightOnSecondaryContainer,
+    tertiary = LightTertiary,
+    onTertiary = Color.White,
+    tertiaryContainer = LightTertiaryContainer,
+    onTertiaryContainer = LightOnTertiaryContainer,
+    error = LightError,
+    onError = Color.White,
+    background = PearledIvory,
+    onBackground = Ink,
+    surface = LightSurface,
+    onSurface = Ink,
+    surfaceVariant = LightSurfaceVariant,
+    surfaceContainerLowest = LightSurfaceContainerLowest,
+    surfaceContainerLow = LightSurfaceContainerLow,
+    surfaceContainer = LightSurfaceContainer,
+    surfaceContainerHigh = LightSurfaceContainerHigh,
+    surfaceContainerHighest = LightSurfaceContainerHighest,
+    onSurfaceVariant = LightOnSurfaceVariant,
+    outline = LightOutline,
+    outlineVariant = LightOutlineVariant,
+)
+
+/**
+ * Dark mode uses the fixed brand dark palette (SPECIFICATION.md §8 Visual
+ * identity): jet-black background, Pearled Ivory ink, Anthracite alternating
+ * Vault rows, and Rich Gold highlights/primary actions with black ink.
+ */
+private val HermesDarkColors = darkColorScheme(
+    primary = DarkPrimary,
+    onPrimary = Color.Black,
+    primaryContainer = DarkPrimaryContainer,
+    onPrimaryContainer = Color.Black,
+    secondary = DarkSecondary,
+    onSecondary = Color.Black,
+    secondaryContainer = DarkSecondaryContainer,
+    onSecondaryContainer = PearledIvory,
+    tertiary = DarkTertiary,
+    onTertiary = Color.Black,
+    tertiaryContainer = DarkTertiaryContainer,
+    onTertiaryContainer = PearledIvory,
+    error = DarkError,
+    onError = DarkOnError,
+    errorContainer = DarkErrorContainer,
+    onErrorContainer = DarkOnErrorContainer,
+    background = DarkBackground,
+    onBackground = PearledIvory,
+    surface = DarkSurface,
+    onSurface = PearledIvory,
+    surfaceVariant = DarkSurfaceVariant,
+    onSurfaceVariant = DarkOnSurfaceVariant,
+    surfaceContainerLowest = DarkSurfaceContainerLowest,
+    surfaceContainerLow = DarkSurfaceContainerLow,
+    surfaceContainer = DarkSurfaceContainer,
+    surfaceContainerHigh = DarkSurfaceContainerHigh,
+    surfaceContainerHighest = DarkSurfaceContainerHighest,
+    outline = DarkOutline,
+    outlineVariant = DarkOutlineVariant,
+    inverseSurface = PearledIvory,
+    inverseOnSurface = Color.Black,
+    inversePrimary = LightPrimary,
+)
+
+/**
+ * The resolved theme (user choice or device setting), so in-app assets such
+ * as the Home logo follow the selected theme rather than the system alone.
+ */
+val LocalHermesDarkTheme = staticCompositionLocalOf { false }
+
+/**
+ * Application theme. [darkTheme] is the resolved result of the Settings
+ * choice (Light, Dark or System); it defaults to the device setting.
  */
 @Composable
-fun HermesTheme(content: @Composable () -> Unit) {
-    val darkTheme = isSystemInDarkTheme()
-    val context = LocalContext.current
-    val colorScheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        darkTheme -> darkColorScheme()
-        else -> lightColorScheme()
+fun HermesTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit,
+) {
+    val colorScheme = if (darkTheme) HermesDarkColors else HermesLightColors
+
+    // Match the system bar icons to the resolved theme, including when the
+    // user chooses Light/Dark against the device setting.
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as Activity).window
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !darkTheme
+                isAppearanceLightNavigationBars = !darkTheme
+            }
+        }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = hermesTypography(),
-        content = content,
-    )
+    CompositionLocalProvider(LocalHermesDarkTheme provides darkTheme) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = hermesTypography(),
+            content = content,
+        )
+    }
 }
